@@ -5,7 +5,7 @@ const b=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new Te
 return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
 export async function onRequest({request:r,env}){
  const D=env.DB,u=new URL(r.url),p=u.pathname.slice(5),q=(s,...a)=>D.prepare(s).bind(...a);
- await D.batch([q('CREATE TABLE IF NOT EXISTS t(slug TEXT PRIMARY KEY,name TEXT,salt TEXT,hash TEXT,active INTEGER DEFAULT 1,until TEXT DEFAULT "",token TEXT)'),
+ await D.batch([q('CREATE TABLE IF NOT EXISTS m(k TEXT PRIMARY KEY,v TEXT)'),q('CREATE TABLE IF NOT EXISTS t(slug TEXT PRIMARY KEY,name TEXT,salt TEXT,hash TEXT,active INTEGER DEFAULT 1,until TEXT DEFAULT "",token TEXT)'),
   q('CREATE TABLE IF NOT EXISTS d(slug TEXT PRIMARY KEY,data TEXT,pub TEXT,ver INTEGER)'),
   q('CREATE TABLE IF NOT EXISTS j(k TEXT PRIMARY KEY,slug TEXT,item INTEGER,n INTEGER,info TEXT,scores TEXT)')]);
  const b=r.method==='POST'?await r.json().catch(()=>({})):{};
@@ -23,7 +23,18 @@ export async function onRequest({request:r,env}){
    await q('UPDATE j SET scores=? WHERE k=? AND scores IS NULL',JSON.stringify(s),x.k).run();return J({ok:1});}
   return J({...i,judge:x.n});}
  if(p==='super'){
-  if(!env.SUPER_PASSWORD||tok!==env.SUPER_PASSWORD)return J({error:'Wrong password'},401);
+  const row=await q("SELECT v FROM m WHERE k='super'").first(),S=row?JSON.parse(row.v):{},put=()=>q("INSERT OR REPLACE INTO m VALUES('super',?)",JSON.stringify(S)).run();
+  const check=async(user,pw)=>S.h?user===S.u&&await hash(pw||'',S.salt)===S.h:!!env.SUPER_PASSWORD&&user===(env.SUPER_USER||'admin')&&pw===env.SUPER_PASSWORD;
+  if(b.action==='login'){
+   if(S.lock>Date.now())return J({error:'Try again after 15 minutes'},429);
+   if(!await check(b.user,b.password)){S.fail=(S.fail||0)+1;if(S.fail>=5){S.lock=Date.now()+9e5;S.fail=0}await put();return J({error:'Wrong username or password'},401)}
+   S.fail=0;S.token=rnd();S.exp=Date.now()+432e5;await put();return J({token:S.token})}
+  if(!S.token||tok!==S.token||S.exp<Date.now())return J({error:'Login again'},401);
+  if(b.action==='creds'){
+   const user=S.u||env.SUPER_USER||'admin';
+   if(!await check(user,b.old))return J({error:'Current password തെറ്റാണ്'},400);
+   if(!(b.user?.length>=3&&b.password?.length>=8))return J({error:'Username 3+, password 8+ characters'},400);
+   S.u=b.user;S.salt=rnd();S.h=await hash(b.password,S.salt);S.token=null;await put();return J({ok:1})}
   if(b.action==='save'){
    if(!/^[a-z0-9-]{3,30}$/.test(b.slug))return J({error:'ID: a-z 0-9 - (3-30)'},400);
    const t=await q('SELECT * FROM t WHERE slug=?',b.slug).first();
@@ -31,7 +42,7 @@ export async function onRequest({request:r,env}){
    const salt=b.password?rnd():t.salt,h=b.password?await hash(b.password,salt):t.hash;
    await q('INSERT OR REPLACE INTO t VALUES(?,?,?,?,?,?,?)',b.slug,b.name||t?.name||b.slug,salt,h,b.active?1:0,b.until||'',b.password?null:t.token).run();}
   if(b.action==='delete')await D.batch(['t','d','j'].map(n=>q('DELETE FROM '+n+' WHERE slug=?',b.slug)));
-  return J({list:(await q('SELECT slug,name,active,until FROM t ORDER BY name').all()).results});}
+  return J({list:(await q("SELECT t.slug,name,active,until,COALESCE(json_array_length(d.data,'$.participants'),0) n FROM t LEFT JOIN d ON d.slug=t.slug ORDER BY name").all()).results});}
  if(p==='login'){const t=await q('SELECT * FROM t WHERE slug=?',b.slug||'').first();
   if(!live(t)||await hash(b.password||'',t.salt)!==t.hash)return J({error:'Wrong ID/password or account disabled'},401);
   const token=t.token||rnd();await q('UPDATE t SET token=? WHERE slug=?',token,t.slug).run();return J({token});}
