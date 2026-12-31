@@ -10,11 +10,12 @@ b.type='button';b.setAttribute('aria-label','Show password');b.style.cssText='po
 function paint(){b.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'+(i.type==='text'?'<path d="M4 4l16 16"/>':'')+'</svg>'}
 b.onclick=function(){i.type=i.type==='password'?'text':'password';paint()};w.appendChild(b);paint()}
 var gp=d.querySelector('#gp');gp.style.marginTop='0';eye(gp);gp.parentNode.style.marginTop='12px';
+if(i)fetch('/api/public?s='+encodeURIComponent(i)).then(function(r){return r.json()}).then(function(j){if(j.name){d.querySelector('h2').textContent=j.name;document.title=j.name}});
 var u=d.querySelector('#gu'),e=d.querySelector('#ge');u.value=i||'';
 d.querySelector('form').onsubmit=function(v){v.preventDefault();var slug=u.value.trim().toLowerCase();e.textContent='';
 fetch('/api/login',{method:'POST',body:JSON.stringify({slug:slug,password:d.querySelector('#gp').value})}).then(function(r){return r.json()}).then(function(j){
 if(!j.token){e.textContent=j.error;return}
 var last=L.getItem('wz-last')||(C&&C.slug);
 if(last&&last!==slug){if(!confirm('This device has data from "'+last+'". It will be removed. Unsynced changes will be lost. Continue?'))return;L.setItem('wz-wipe','1')}
-L.setItem('wz-last',slug);L.setItem('wz_session',JSON.stringify({role:'admin',since:Date.now()}));L.setItem('wz-cloud',JSON.stringify({slug:slug,token:j.token,ver:0,fresh:1}));location.replace('/')}).catch(function(){e.textContent='No internet connection'})};
+L.setItem('wz-last',slug);L.setItem('wz_session',JSON.stringify({role:'admin',since:Date.now()}));L.setItem('wz-cloud',JSON.stringify({slug:slug,token:j.token,name:j.name,ver:0,fresh:1}));location.replace('/')}).catch(function(){e.textContent='No internet connection'})};
 })();

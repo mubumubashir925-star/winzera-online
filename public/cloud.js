@@ -28,6 +28,7 @@ async function pull(){var j=await api('pull');if(!j.data)return;
  C.ver=j.ver;C.sig=sig();keep();stop=true;setTimeout(function(){location.reload()},1000)}
 async function sync(){if(!C||busy||stop||!navigator.onLine)return;busy=true;try{
  var v=await api('ver');if(v.status!==200){say(v.error);return}
+ if(v.name!==C.name){C.name=v.name;keep();brand(document.body)}
  var dirty=sig()!==C.sig;
  if(v.ver!==C.ver){
   if(!dirty||confirm('Newer data is available online. OK = download it (changes on this device are lost). Cancel = upload this device\'s data.'))return await pull();
@@ -50,14 +51,30 @@ async function judgeApply(){var r=await api('jlist');if(!r.list||!r.list.length)
   it.declared=false;done.push(x.k)});
  if(!done.length)return;DB.saveMarks(M);DB.saveItems(I);
  for(var k of done)await api('jdone',{k:k});stop=true;setTimeout(function(){location.reload()},1000)}
+function teamShare(){var T=DB.teams().filter(function(t){return t.username&&t.password});if(!T.length)return alert('Add a username and password to your teams first');
+ var t=T[prompt('Team number:\n'+T.map(function(x,n){return (n+1)+'. '+x.name}).join('\n'))-1];if(!t)return;
+ window.open('https://wa.me/?text='+encodeURIComponent((C.name||C.slug)+' - '+t.name+' team login\n'+location.origin+'/'+C.slug+'/team\nUsername: '+t.username+'\nPassword: '+t.password+'\n\nPlease keep this private.'))}
+async function teamApprove(){var r=await api('rlist');if(!r.list||!r.list.length)return alert(r.error||'No new team entries');
+ var P=DB.participants().slice(),done=[],I=DB.items();
+ for(var x of r.list){var E=JSON.parse(x.entries);if(!E.length||!confirm(x.team+' ('+E.length+' entries)\n'+E.map(function(e){return e.name+' - '+e.section}).join('\n')+'\n\nApprove?'))continue;
+  var next=Number(prompt('First chest number for '+x.team,P.reduce(function(a,p){return Math.max(a,p.chestNo||0)},100)+1));if(!next)continue;var skip=[];
+  E.forEach(function(e){var ids=e.items.filter(function(n){return I.some(function(i){return i.id===n})});
+   if(P.some(function(p){return p.team===x.team&&p.section===e.section&&p.name.toLowerCase()===e.name.toLowerCase()}))return skip.push(e.name+': already added');
+   var err=validateEventLimits(ids,-1,x.team,P);if(err)return skip.push(e.name+': '+err);
+   while(P.some(function(p){return p.chestNo===next}))next++;
+   P.push({id:Date.now()+P.length,chestNo:next,name:e.name,section:e.section,team:x.team,items:ids,photo:null})});
+  if(skip.length)alert('Not added:\n'+skip.join('\n'));done.push(x.team)}
+ if(!done.length)return;DB.saveParticipants(P);for(var t of done)await api('rdone',{team:t});stop=true;setTimeout(function(){location.reload()},1000)}
+function brand(root){var n=C&&C.name;if(!n)return;document.title=n;var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),x;while((x=w.nextNode()))if(x.nodeValue.trim()==='Winzera')x.nodeValue=n}
+brand(document.body);new MutationObserver(function(M){M.forEach(function(m){m.addedNodes.forEach(function(a){if(a.nodeType===1)brand(a)})})}).observe(document.body,{childList:true,subtree:true});
 function options(){var h=show(),d=document.createElement('dialog');d.style.cssText='border:0;border-radius:14px;padding:20px;font:15px system-ui;width:min(90vw,340px);background:#fff;color:#14213d';
  var names={teams:'Fest: Team standings',results:'Fest: Declared results',grades:'Fest: Grades',marks:'Fest: Marks',schedule:'Fest: Programme schedule',table:'League: Points table',matches:'League: Fixtures and scores'};
  function row(a,t){return '<button data-a="'+a+'" style="display:block;width:100%;margin-top:8px;padding:11px;border-radius:9px;border:1px solid #cbd3df;background:#f4f6fa;color:#14213d;font:inherit">'+t+'</button>'}
  var url=location.origin+'/'+C.slug,msg='Live results: '+url;
- d.innerHTML='<b>Public link</b><p style="word-break:break-all;background:#f4f6fa;padding:10px;border-radius:9px;margin:8px 0">'+url+'</p>'+row('copy','Copy link')+row('wa','Share on WhatsApp')+row('open','View public page')+'<p><b>Show on public page</b></p>'+Object.keys(names).map(function(k){return '<label style="display:block;padding:6px 0"><input type="checkbox" data-k="'+k+'"'+(h[k]?' checked':'')+'> '+names[k]+'</label>'}).join('')+'<p><b>Judges</b></p>'+row('judge','Create judge link')+row('apply','Apply judge marks')+'<p></p>'+row('out','Sign out')+row('x','Close');
+ d.innerHTML='<b>Public link</b><p style="word-break:break-all;background:#f4f6fa;padding:10px;border-radius:9px;margin:8px 0">'+url+'</p>'+row('copy','Copy link')+row('wa','Share on WhatsApp')+row('open','View public page')+'<p><b>Show on public page</b></p>'+Object.keys(names).map(function(k){return '<label style="display:block;padding:6px 0"><input type="checkbox" data-k="'+k+'"'+(h[k]?' checked':'')+'> '+names[k]+'</label>'}).join('')+'<p><b>Teams</b></p>'+row('tlink','Share a team login')+row('tok','Approve team entries')+'<p><b>Judges</b></p>'+row('judge','Create judge link')+row('apply','Apply judge marks')+'<p></p>'+row('out','Sign out')+row('x','Close');
  d.onchange=function(ev){var o=show();o[ev.target.dataset.k]=ev.target.checked?1:0;localStorage.setItem('wz-show',JSON.stringify(o));sync()};
  d.onclick=function(ev){var a=ev.target.dataset.a;if(!a)return;d.remove();
-  if(a==='copy')navigator.clipboard.writeText(url).then(function(){alert('Link copied')},function(){prompt('Copy this link',url)});if(a==='wa')window.open('https://wa.me/?text='+encodeURIComponent(msg));if(a==='open')window.open(url);if(a==='judge')judgeLink();if(a==='apply')judgeApply();
+  if(a==='copy')navigator.clipboard.writeText(url).then(function(){alert('Link copied')},function(){prompt('Copy this link',url)});if(a==='wa')window.open('https://wa.me/?text='+encodeURIComponent(msg));if(a==='open')window.open(url);if(a==='judge')judgeLink();if(a==='tlink')teamShare();if(a==='tok')teamApprove();if(a==='apply')judgeApply();
   if(a==='out'){localStorage.removeItem(K);location.reload()}};
  document.body.appendChild(d);d.showModal()}
 async function start(){if(!C)return;if(C.fresh){try{var v=await api('ver');if(v.status!==200)return say(v.error);delete C.fresh;
