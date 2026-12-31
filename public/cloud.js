@@ -14,6 +14,7 @@ function pub(){var h=show(),I=DB.items(),P=DB.participants(),G=DB.groups(),o={};
    if(m.total!==last){pos++;last=m.total}
    var w=i.type==='group'?G.find(function(g){return g.groupChestNo==m.chestNo}):P.find(function(p){return p.chestNo===m.chestNo});
    var r=[pos,w?(w.name||w.team):m.chestNo,w?w.team:''];if(h.grades)r.push(m.grade||'');if(h.marks)r.push(m.total);return r})}});
+ o.style={title:h.title||'',tagline:h.tagline||'',color:h.color||'#f0a500',anim:h.anim!==0};
  if(h.schedule)o.schedule=I.map(function(i){return [i.name,i.section,i.stage||'',i.time||'']});
  if(h.table||h.matches)o.league=JSON.parse(localStorage.getItem('wz-league')||'[]').map(function(l){return {name:l.name,n:l.n,w:l.w,d:l.d,table:h.table,matches:h.matches,ms:(l.ms||[]).concat([].concat.apply([],l.ko||[])).map(function(m){return {a:m.a,b:m.b,s:m.s,t:m.t}})}});
  return o}
@@ -30,6 +31,7 @@ async function sync(){if(!C||busy||stop||!navigator.onLine)return;busy=true;try{
  if(v.name!==C.name){C.name=v.name;keep();brand(document.body)}
  var dirty=sig()!==C.sig;
  if(v.ver!==C.ver){
+  var m=document.getElementById('modalOverlay'),el=document.activeElement;if(!C.fresh&&((m&&!m.classList.contains('hidden'))||(el&&/INPUT|TEXTAREA|SELECT/.test(el.tagName)&&el.type!=='checkbox')))return;
   if(!dirty||confirm('Newer data is available online. OK = download it (changes on this device are lost). Cancel = upload this device\'s data.'))return await pull();
   C.ver=v.ver}
  if(dirty){var s=sig(),r=await api('push',{ver:C.ver,data:snap(),pub:pub()});if(r.status!==200){say(r.error);return}C.ver=r.ver;C.sig=s;keep()}
@@ -44,12 +46,12 @@ function copy(t){navigator.clipboard.writeText(t).then(function(){alert('Copied'
 function pubUrl(){return location.origin+'/'+C.slug}
 function open_(t){var s=getSession();if(!C||!s||s.role!=='admin')return alert('Sign in as Admin to use this screen');
  if(!box){box=document.createElement('div');box.id='oc';document.body.appendChild(box);box.onclick=click;box.onchange=toggle;
-  var c=document.createElement('style');c.textContent='#oc{position:fixed;inset:0;z-index:100000;overflow-y:auto;background:#0d1526;color:#eef2fa;font:15px system-ui}#oc header,#oc nav,#oc main{max-width:640px;margin:auto;padding:12px 14px}#oc header{display:flex;gap:10px;align-items:center}#oc header div{flex:1}#oc small{display:block;color:#9fb0cc}#oc nav{display:flex;gap:6px;overflow-x:auto;position:sticky;top:0;background:#0d1526}#oc button,#oc select{font:600 14px system-ui;padding:11px 14px;border-radius:10px;border:1px solid #2d3d5f;background:#17233d;color:#eef2fa;margin:4px 4px 0 0}#oc .p{background:#ffc857;border-color:#ffc857;color:#14213d}#oc section{background:#121c33;border:1px solid #243353;border-radius:14px;padding:14px;margin-bottom:12px}#oc h3{margin:0 0 8px;font-size:16px}#oc label{display:flex;gap:10px;padding:9px 0}#oc .u{word-break:break-all;background:#0d1526;padding:10px;border-radius:9px}#oc li{margin:8px 0;line-height:1.5}';document.head.appendChild(c)}
+  var c=document.createElement('style');c.textContent='#oc{position:fixed;inset:0;z-index:100000;overflow-y:auto;background:#0d1526;color:#eef2fa;font:15px system-ui}#oc header,#oc nav,#oc main{max-width:640px;margin:auto;padding:12px 14px}#oc header{display:flex;gap:10px;align-items:center}#oc header div{flex:1}#oc small{display:block;color:#9fb0cc}#oc nav{display:flex;gap:6px;overflow-x:auto;position:sticky;top:0;background:#0d1526}#oc button,#oc select{font:600 14px system-ui;padding:11px 14px;border-radius:10px;border:1px solid #2d3d5f;background:#17233d;color:#eef2fa;margin:4px 4px 0 0}#oc .p{background:#ffc857;border-color:#ffc857;color:#14213d}#oc section{background:#121c33;border:1px solid #243353;border-radius:14px;padding:14px;margin-bottom:12px}#oc h3{margin:0 0 8px;font-size:16px}#oc input:not([type=checkbox]):not([type=color]){width:100%;box-sizing:border-box;margin-top:8px;padding:11px;border-radius:10px;border:1px solid #2d3d5f;background:#0d1526;color:#eef2fa}#oc label{display:flex;gap:10px;padding:9px 0}#oc .u{word-break:break-all;background:#0d1526;padding:10px;border-radius:9px}#oc li{margin:8px 0;line-height:1.5}';document.head.appendChild(c)}
  box.hidden=false;go(t||'Home')}
 async function go(t){tab=t;draw();if(t==='Teams'||t==='Judges'){try{var r=await api(t==='Teams'?'rlist':'jlist');pend[t==='Teams'?'t':'j']=r.list||[];if(tab===t)draw()}catch(e){}}}
 function draw(){var b='';
  if(tab==='Home')b=card('Sync','<p id="oc-st">'+h(status)+'</p>'+B('sync','Sync now'))+card('Public results page','<p class="u">'+pubUrl()+'</p>'+B('cp','Copy link',pubUrl(),1)+B('wa','Share on WhatsApp','Live results: '+pubUrl())+B('view','Open page'))+card('This device',B('out','Sign out'));
- if(tab==='Public'){var s=show();b=card('What visitors can see',Object.keys(NAMES).map(function(k){return '<label><input type="checkbox" data-k="'+k+'"'+(s[k]?' checked':'')+'>'+NAMES[k]+'</label>'}).join(''))}
+ if(tab==='Public'){var s=show();b=card('What visitors can see',Object.keys(NAMES).map(function(k){return '<label><input type="checkbox" data-k="'+k+'"'+(s[k]?' checked':'')+'>'+NAMES[k]+'</label>'}).join(''))+card('Public card design','<input data-s="title" placeholder="Heading (default: institution name)" value="'+h(s.title||'')+'"><input data-s="tagline" placeholder="Tagline, e.g. Arts Fest 2027" value="'+h(s.tagline||'')+'"><label>Theme colour <input type="color" data-s="color" value="'+h(s.color||'#f0a500')+'"></label><label><input type="checkbox" data-k="anim"'+(s.anim!==0?' checked':'')+'>Animations</label>'+B('view','Preview'))}
  if(tab==='Teams'){var T=DB.teams();b=card('Entries waiting for approval',pend.t.map(function(x){var n=JSON.parse(x.entries).length;return n?B('ok','Review '+h(x.team)+' ('+n+')',x.team,1):''}).join('')||'<p>None</p>')+card('Team logins',T.map(function(t,i){return '<p><b>'+h(t.name)+'</b><br>'+(t.username&&t.password?B('ts','Share login',i):'<small>Add a username and password in the Teams section of the app</small>')+'</p>'}).join('')||'<p>Add teams in the app first</p>')}
  if(tab==='Judges'){var M=DB.marks(),L=DB.items().filter(function(i){return !i.declared&&M.some(function(m){return m.itemId===i.id&&m.codeLetter})}),nj=Math.min(3,parseInt(DB.config().maxJudges)||3),o='';
   for(var n=1;n<=nj;n++)o+='<option value="'+n+'">Judge '+n+'</option>';
@@ -57,7 +59,7 @@ function draw(){var b='';
   +card('Marks received',pend.j.map(function(x){var it=DB.items().find(function(i){return i.id===x.item});return it?B('am','Review '+h(it.name)+' - Judge '+x.n,x.k,1):''}).join('')||'<p>None yet</p>')}
  if(tab==='Help')b=card('Before the event','<ol><li>Add sections, items and teams in the app.</li><li>Give each team a username and password.</li><li>Teams tab: share each login.</li><li>Public tab: choose what visitors see.</li></ol>')+card('Entries','<ol><li>Team managers add participants and submit.</li><li>Teams tab: review, approve and set the first chest number.</li></ol>')+card('During the event','<ol><li>Codes tab: save code letters.</li><li>Judges tab: create one link per judge.</li><li>Judges tab: review and apply marks.</li><li>Results tab: declare. The public page updates by itself.</li></ol>')+card('Good to know','<ul><li>The app works offline and syncs when online.</li><li>Avoid two people editing at the same time.</li><li>Export a backup before and after the event. Photos are not synced.</li></ul>');
  box.innerHTML='<header><div><b>'+h(C.name||C.slug)+'</b><small>Online centre</small></div>'+B('close','Close')+'</header><nav>'+['Home','Public','Teams','Judges','Help'].map(function(x){return B('tab',x,x,x===tab)}).join('')+'</nav><main>'+b+'</main>'}
-function toggle(ev){var k=ev.target.dataset.k;if(!k)return;var o=show();o[k]=ev.target.checked?1:0;localStorage.setItem('wz-show',JSON.stringify(o));sync()}
+function toggle(ev){var d=ev.target.dataset;if(d.s){var p=show();p[d.s]=ev.target.value;localStorage.setItem('wz-show',JSON.stringify(p));return sync()}var k=d.k;if(!k)return;var o=show();o[k]=ev.target.checked?1:0;localStorage.setItem('wz-show',JSON.stringify(o));sync()}
 function done(t){sessionStorage.setItem('wz-open',t);stop=true;setTimeout(function(){location.reload()},1000)}
 async function click(ev){var el=ev.target.closest('[data-oc]');if(!el)return;var a=el.dataset.oc,v=el.dataset.v;
  if(a==='close')box.hidden=true;if(a==='tab')go(v);if(a==='sync'){await sync();say(status)}if(a==='cp')copy(v);if(a==='wa')wa(v);if(a==='view')window.open(pubUrl());
@@ -77,6 +79,7 @@ async function approve(x){var P=DB.participants().slice(),I=DB.items(),E=JSON.pa
  if(!confirm(x.team+'\n'+E.map(function(e){return e.name+' - '+e.section}).join('\n')+'\n\nApprove these entries?'))return;
  var next=Number(prompt('First chest number for '+x.team,P.reduce(function(m,p){return Math.max(m,p.chestNo||0)},100)+1));if(!next)return;
  E.forEach(function(e){var ids=e.items.filter(function(n){return I.some(function(i){return i.id===n})});
+  if(e.chest){var at=P.findIndex(function(p){return p.chestNo===e.chest&&p.team===x.team});if(at<0)return skip.push(e.name+': not found');var bad=validateEventLimits(ids,at,x.team,P);if(bad)return skip.push(e.name+': '+bad);P[at]=Object.assign({},P[at],{items:ids});return}
   if(P.some(function(p){return p.team===x.team&&p.section===e.section&&p.name.toLowerCase()===e.name.toLowerCase()}))return skip.push(e.name+': already added');
   var err=validateEventLimits(ids,-1,x.team,P);if(err)return skip.push(e.name+': '+err);
   while(P.some(function(p){return p.chestNo===next}))next++;
@@ -87,6 +90,7 @@ window._confirmSignOut=function(){closeModal();var sw=document.getElementById('l
 var LABEL={'Sign Out?':'Exit to main menu?','Sign Out':'Exit','Logout':'Exit'};
 function relabel(root){var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),x;while((x=w.nextNode())){var k=x.nodeValue.trim();if(LABEL.hasOwnProperty(k))x.nodeValue=x.nodeValue.replace(k,LABEL[k])}}
 function signOut(){if(!confirm('Sign out '+(C.name||C.slug)+' from this device?'))return;[K,'wz_session','wz-space'].forEach(function(k){localStorage.removeItem(k)});location.replace('/')}
+var css=document.createElement('style');css.textContent='.bottom-nav{grid-template-columns:none!important;grid-auto-flow:column!important;grid-auto-columns:minmax(0,1fr)!important}.bottom-nav .nav-item{min-width:0!important}';document.head.appendChild(css);
 function entry(){var nav=document.querySelector('.bottom-nav');
  if(nav&&!document.getElementById('nav-online')){var n=document.createElement('button');n.className='nav-item';n.id='nav-online';n.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="nav-label">Online</span>';n.onclick=function(){open_()};nav.appendChild(n)}
  var f=document.querySelector('#lg [data-a="fest"]');
@@ -99,5 +103,9 @@ async function start(){if(!C)return;if(C.fresh){try{var v=await api('ver');if(v.
   C.ver=v.ver;keep()}catch(e){return say('Offline. Will sync when online')}}sync()}
 var own=window.doAdminLogin;window.doAdminLogin=function(){var u=v('li-admin-user').trim();if(!C||u.toLowerCase()!==C.slug)return own();
  fetch('/api/login',{method:'POST',body:JSON.stringify({slug:C.slug,password:v('li-admin-pass')})}).then(function(r){return r.json()}).then(function(j){if(!j.token)return own();setSession({role:'admin',since:Date.now()});_enterApp()}).catch(own)};
-setTimeout(start,3000);if(sessionStorage.getItem('wz-open'))setTimeout(function(){var t=sessionStorage.getItem('wz-open');sessionStorage.removeItem('wz-open');open_(t)},1500);setInterval(function(){if(C&&!C.fresh)sync();else start()},15000);
+if(sessionStorage.getItem('wz-open'))setTimeout(function(){var t=sessionStorage.getItem('wz-open');sessionStorage.removeItem('wz-open');open_(t)},1500);var soon;function poke(){clearTimeout(soon);soon=setTimeout(tick,800)}
+function tick(){if(C&&!document.hidden){if(C.fresh)start();else sync()}}
+S.forEach(function(k){var n='save'+cap(k),f=DB[n];DB[n]=function(x){f.apply(DB,arguments);poke()}});
+var t0=Date.now(),boot=setInterval(function(){var app=document.getElementById('app');if((app&&app.style.display==='flex')||Date.now()-t0>6000){clearInterval(boot);setTimeout(tick,500);setInterval(tick,8000)}},200);
+['focus','online'].forEach(function(e){addEventListener(e,poke)});document.addEventListener('visibilitychange',poke);
 })();
