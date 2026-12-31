@@ -90,8 +90,8 @@ function signOut(){if(!confirm('Sign out '+(C.name||C.slug)+' from this device?'
 function entry(){var nav=document.querySelector('.bottom-nav');
  if(nav&&!document.getElementById('nav-online')){var n=document.createElement('button');n.className='nav-item';n.id='nav-online';n.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="nav-label">Online</span>';n.onclick=function(){open_()};nav.appendChild(n)}
  var f=document.querySelector('#lg [data-a="fest"]');
- if(f&&!document.getElementById('lg-online')){var b=document.createElement('button');b.id='lg-online';b.className='f';b.textContent='Online & Sharing';b.onclick=function(){open_()};f.parentNode.appendChild(b)}}
- if(f&&C&&!document.getElementById('lg-out')){var q=document.createElement('button');q.id='lg-out';q.className='f';q.textContent='Sign out';q.onclick=signOut;f.parentNode.appendChild(q)}
+ if(f&&!document.getElementById('lg-online')){var b=document.createElement('button');b.id='lg-online';b.className='f';b.textContent='Online & Sharing';b.onclick=function(){open_()};f.parentNode.appendChild(b)}
+ if(f&&C&&!document.getElementById('lg-out')){var q=document.createElement('button');q.id='lg-out';q.className='f';q.textContent='Sign out';q.onclick=signOut;f.parentNode.appendChild(q)}}
 function brand(root){var n=C&&C.name;if(!n)return;document.title=n;var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),x;while((x=w.nextNode()))if(x.nodeValue.trim()==='Winzera')x.nodeValue=n}
 brand(document.body);relabel(document.body);entry();new MutationObserver(function(M){M.forEach(function(m){m.addedNodes.forEach(function(a){if(a.nodeType===1){brand(a);if(a.closest('#modalOverlay,#app'))relabel(a)}})});entry()}).observe(document.body,{childList:true,subtree:true});
 async function start(){if(!C)return;if(C.fresh){try{var v=await api('ver');if(v.status!==200)return say(v.error);delete C.fresh;
