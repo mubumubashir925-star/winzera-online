@@ -61,7 +61,7 @@ function toggle(ev){var k=ev.target.dataset.k;if(!k)return;var o=show();o[k]=ev.
 function done(t){sessionStorage.setItem('wz-open',t);stop=true;setTimeout(function(){location.reload()},1000)}
 async function click(ev){var el=ev.target.closest('[data-oc]');if(!el)return;var a=el.dataset.oc,v=el.dataset.v;
  if(a==='close')box.hidden=true;if(a==='tab')go(v);if(a==='sync'){await sync();say(status)}if(a==='cp')copy(v);if(a==='wa')wa(v);if(a==='view')window.open(pubUrl());
- if(a==='out'&&confirm('Sign out of this device?')){localStorage.removeItem(K);location.reload()}
+ if(a==='out')signOut()
  if(a==='ts'){var t=DB.teams()[v];wa((C.name||C.slug)+' - '+t.name+' team login\n'+pubUrl()+'/team\nUsername: '+t.username+'\nPassword: '+t.password+'\n\nPlease keep this private.')}
  if(a==='mk'){var id=Number(document.getElementById('oc-i').value),n=Number(document.getElementById('oc-n').value),it=DB.items().find(function(i){return i.id===id});
   var r=await api('jnew',{item:id,n:n,info:{item:it.name+' ('+it.section+')',max:parseInt(DB.config().maxMarks)||100,codes:DB.marks().filter(function(m){return m.itemId===id&&m.codeLetter}).map(function(m){return m.codeLetter}).sort()}});
@@ -82,12 +82,18 @@ async function approve(x){var P=DB.participants().slice(),I=DB.items(),E=JSON.pa
   while(P.some(function(p){return p.chestNo===next}))next++;
   P.push({id:Date.now()+P.length,chestNo:next,name:e.name,section:e.section,team:x.team,items:ids,photo:null})});
  if(skip.length)alert('Not added:\n'+skip.join('\n'));DB.saveParticipants(P);await api('rdone',{team:x.team});done('Teams')}
+// Sign Out inside Fest Manager only returns to the main menu
+window._confirmSignOut=function(){closeModal();var sw=document.getElementById('lg-switch');if(sw)sw.click();entry()};
+var LABEL={'Sign Out?':'Exit to main menu?','Sign Out':'Exit','Logout':'Exit'};
+function relabel(root){var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),x;while((x=w.nextNode())){var k=x.nodeValue.trim();if(LABEL.hasOwnProperty(k))x.nodeValue=x.nodeValue.replace(k,LABEL[k])}}
+function signOut(){if(!confirm('Sign out '+(C.name||C.slug)+' from this device?'))return;[K,'wz_session','wz-space'].forEach(function(k){localStorage.removeItem(k)});location.replace('/')}
 function entry(){var nav=document.querySelector('.bottom-nav');
  if(nav&&!document.getElementById('nav-online')){var n=document.createElement('button');n.className='nav-item';n.id='nav-online';n.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="nav-label">Online</span>';n.onclick=function(){open_()};nav.appendChild(n)}
  var f=document.querySelector('#lg [data-a="fest"]');
  if(f&&!document.getElementById('lg-online')){var b=document.createElement('button');b.id='lg-online';b.className='f';b.textContent='Online & Sharing';b.onclick=function(){open_()};f.parentNode.appendChild(b)}}
+ if(f&&C&&!document.getElementById('lg-out')){var q=document.createElement('button');q.id='lg-out';q.className='f';q.textContent='Sign out';q.onclick=signOut;f.parentNode.appendChild(q)}
 function brand(root){var n=C&&C.name;if(!n)return;document.title=n;var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),x;while((x=w.nextNode()))if(x.nodeValue.trim()==='Winzera')x.nodeValue=n}
-brand(document.body);entry();new MutationObserver(function(M){M.forEach(function(m){m.addedNodes.forEach(function(a){if(a.nodeType===1)brand(a)})});entry()}).observe(document.body,{childList:true,subtree:true});
+brand(document.body);relabel(document.body);entry();new MutationObserver(function(M){M.forEach(function(m){m.addedNodes.forEach(function(a){if(a.nodeType===1){brand(a);if(a.closest('#modalOverlay,#app'))relabel(a)}})});entry()}).observe(document.body,{childList:true,subtree:true});
 async function start(){if(!C)return;if(C.fresh){try{var v=await api('ver');if(v.status!==200)return say(v.error);delete C.fresh;
   if(v.ver&&(!(DB.participants().length||DB.items().length)||confirm('Replace the data on this device with the online data?')))return await pull();
   C.ver=v.ver;keep()}catch(e){return say('Offline. Will sync when online')}}sync()}
