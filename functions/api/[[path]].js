@@ -29,12 +29,13 @@ export async function onRequest({request:r,env}){
   const tm=(d.teams||[]).find(x=>x.username&&x.username===b.user&&x.password===b.password);
   if(!tm){f.n=(f.n||0)+1;if(f.n>=8){f.until=Date.now()+9e5;f.n=0}await q('INSERT OR REPLACE INTO m VALUES(?,?)',key,JSON.stringify(f)).run();return J({error:'Wrong username or password'},401)}
   if(tm.locked)return J({error:'This team account is locked by the organiser'},403);
-  if(Array.isArray(b.entries)){const list=b.entries.slice(0,100).map(x=>({name:String(x.name||'').trim().slice(0,60),section:String(x.section||''),items:(x.items||[]).map(Number).slice(0,20)})).filter(x=>x.name);
+  if(Array.isArray(b.entries)){const list=b.entries.slice(0,100).map(x=>({name:String(x.name||'').trim().slice(0,60),section:String(x.section||''),items:(x.items||[]).map(Number).slice(0,20),chest:Number(x.chest)||0})).filter(x=>x.name);
    await q('INSERT OR REPLACE INTO r VALUES(?,?,?)',t.slug,tm.name,JSON.stringify(list)).run();}
   const pend=await q('SELECT entries FROM r WHERE slug=? AND team=?',t.slug,tm.name).first(),pub=JSON.parse(row.pub||'{}'),I=d.items||[];
   return J({name:t.name,team:tm.name,sections:d.sections||[],open:d.config?.openSections||[],
    items:I.filter(i=>i.type!=='group').map(i=>({id:i.id,name:i.name,section:i.section,stage:i.stage||'',time:i.time||''})),
-   members:(d.participants||[]).filter(x=>x.team===tm.name).map(x=>[x.chestNo,x.name,x.section,(x.items||[]).map(n=>I.find(i=>i.id===n)?.name).filter(Boolean).join(', ')]),
+   members:(d.participants||[]).filter(x=>x.team===tm.name).map(x=>[x.chestNo,x.name,x.section,(x.items||[]).map(n=>I.find(i=>i.id===n)?.name).filter(Boolean).join(', '),x.items||[]]),
+   maxStage:d.config?.maxStageEvents||3,maxOff:d.config?.maxOffStageEvents||5,
    results:(pub.items||[]).flatMap(i=>i.rows.filter(r=>r[2]===tm.name).map(r=>[i.name,r[0],r[1]])),
    pending:JSON.parse(pend?.entries||'[]')});}
  if(p==='super'){
