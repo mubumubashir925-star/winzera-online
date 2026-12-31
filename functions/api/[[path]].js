@@ -5,7 +5,7 @@ const b=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new Te
 return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
 export async function onRequest({request:r,env}){
  const D=env.DB,u=new URL(r.url),p=u.pathname.slice(5),q=(s,...a)=>D.prepare(s).bind(...a);
- await D.batch([q('CREATE TABLE IF NOT EXISTS m(k TEXT PRIMARY KEY,v TEXT)'),q('CREATE TABLE IF NOT EXISTS t(slug TEXT PRIMARY KEY,name TEXT,salt TEXT,hash TEXT,active INTEGER DEFAULT 1,until TEXT DEFAULT "",token TEXT)'),
+ await D.batch([q('CREATE TABLE IF NOT EXISTS r(slug TEXT,team TEXT,entries TEXT,PRIMARY KEY(slug,team))'),q('CREATE TABLE IF NOT EXISTS m(k TEXT PRIMARY KEY,v TEXT)'),q('CREATE TABLE IF NOT EXISTS t(slug TEXT PRIMARY KEY,name TEXT,salt TEXT,hash TEXT,active INTEGER DEFAULT 1,until TEXT DEFAULT "",token TEXT)'),
   q('CREATE TABLE IF NOT EXISTS d(slug TEXT PRIMARY KEY,data TEXT,pub TEXT,ver INTEGER)'),
   q('CREATE TABLE IF NOT EXISTS j(k TEXT PRIMARY KEY,slug TEXT,item INTEGER,n INTEGER,info TEXT,scores TEXT)')]);
  const b=r.method==='POST'?await r.json().catch(()=>({})):{};
@@ -21,6 +21,22 @@ export async function onRequest({request:r,env}){
   if(r.method==='POST'){const s={};for(const c of i.codes){const v=Number(b.scores?.[c]);if(b.scores?.[c]!==''&&v>=0&&v<=i.max)s[c]=v;}
    await q('UPDATE j SET scores=? WHERE k=? AND scores IS NULL',JSON.stringify(s),x.k).run();return J({ok:1});}
   return J({...i,judge:x.n});}
+ if(p==='team'){const t=await q('SELECT * FROM t WHERE slug=?',b.slug||'').first();
+  if(!live(t))return J({error:'Not found'},404);
+  const key='tf:'+t.slug+':'+b.user,f=JSON.parse((await q('SELECT v FROM m WHERE k=?',key).first())?.v||'{}');
+  if(f.until>Date.now())return J({error:'Too many attempts. Try again in 15 minutes.'},429);
+  const row=await q('SELECT data,pub FROM d WHERE slug=?',t.slug).first(),d=JSON.parse(row?.data||'{}');
+  const tm=(d.teams||[]).find(x=>x.username&&x.username===b.user&&x.password===b.password);
+  if(!tm){f.n=(f.n||0)+1;if(f.n>=8){f.until=Date.now()+9e5;f.n=0}await q('INSERT OR REPLACE INTO m VALUES(?,?)',key,JSON.stringify(f)).run();return J({error:'Wrong username or password'},401)}
+  if(tm.locked)return J({error:'This team account is locked by the organiser'},403);
+  if(Array.isArray(b.entries)){const list=b.entries.slice(0,100).map(x=>({name:String(x.name||'').trim().slice(0,60),section:String(x.section||''),items:(x.items||[]).map(Number).slice(0,20)})).filter(x=>x.name);
+   await q('INSERT OR REPLACE INTO r VALUES(?,?,?)',t.slug,tm.name,JSON.stringify(list)).run();}
+  const pend=await q('SELECT entries FROM r WHERE slug=? AND team=?',t.slug,tm.name).first(),pub=JSON.parse(row.pub||'{}'),I=d.items||[];
+  return J({name:t.name,team:tm.name,sections:d.sections||[],open:d.config?.openSections||[],
+   items:I.filter(i=>i.type!=='group').map(i=>({id:i.id,name:i.name,section:i.section,stage:i.stage||'',time:i.time||''})),
+   members:(d.participants||[]).filter(x=>x.team===tm.name).map(x=>[x.chestNo,x.name,x.section,(x.items||[]).map(n=>I.find(i=>i.id===n)?.name).filter(Boolean).join(', ')]),
+   results:(pub.items||[]).flatMap(i=>i.rows.filter(r=>r[2]===tm.name).map(r=>[i.name,r[0],r[1]])),
+   pending:JSON.parse(pend?.entries||'[]')});}
  if(p==='super'){
   const row=await q("SELECT v FROM m WHERE k='super'").first(),S=row?JSON.parse(row.v):{},put=()=>q("INSERT OR REPLACE INTO m VALUES('super',?)",JSON.stringify(S)).run();
   const check=async(user,pw)=>S.h?user===S.u&&await hash(pw||'',S.salt)===S.h:!!env.SUPER_PASSWORD&&user===(env.SUPER_USER||'admin')&&pw===env.SUPER_PASSWORD;
@@ -35,23 +51,25 @@ export async function onRequest({request:r,env}){
    if(!(b.user?.length>=3&&b.password?.length>=8))return J({error:'Username 3+, password 8+ characters'},400);
    S.u=b.user;S.salt=rnd();S.h=await hash(b.password,S.salt);S.token=null;await put();return J({ok:1})}
   if(b.action==='save'){
-   if(!/^[a-z0-9-]{3,30}$/.test(b.slug)||['super','judge','view','admin','index','icons','api'].includes(b.slug))return J({error:'ID: a-z 0-9 - (3-30)'},400);
+   if(!/^[a-z0-9-]{3,30}$/.test(b.slug)||['super','judge','view','admin','index','icons','api','team'].includes(b.slug))return J({error:'ID: a-z 0-9 - (3-30)'},400);
    const t=await q('SELECT * FROM t WHERE slug=?',b.slug).first();
    if(!t&&!(b.password?.length>=8))return J({error:'Password 8+ characters'},400);
    const salt=b.password?rnd():t.salt,h=b.password?await hash(b.password,salt):t.hash;
    await q('INSERT OR REPLACE INTO t VALUES(?,?,?,?,?,?,?)',b.slug,b.name||t?.name||b.slug,salt,h,b.active?1:0,b.until||'',b.password?null:t.token).run();}
-  if(b.action==='delete')await D.batch(['t','d','j'].map(n=>q('DELETE FROM '+n+' WHERE slug=?',b.slug)));
+  if(b.action==='delete')await D.batch(['t','d','j','r'].map(n=>q('DELETE FROM '+n+' WHERE slug=?',b.slug)));
   return J({list:(await q("SELECT t.slug,name,active,until,COALESCE(json_array_length(d.data,'$.participants'),0) n FROM t LEFT JOIN d ON d.slug=t.slug ORDER BY name").all()).results});}
  if(p==='login'){const t=await q('SELECT * FROM t WHERE slug=?',b.slug||'').first();
   if(!live(t)||await hash(b.password||'',t.salt)!==t.hash)return J({error:'Wrong ID/password or account disabled'},401);
-  const token=t.token||rnd();await q('UPDATE t SET token=? WHERE slug=?',token,t.slug).run();return J({token});}
+  const token=t.token||rnd();await q('UPDATE t SET token=? WHERE slug=?',token,t.slug).run();return J({token,name:t.name});}
  const t=tok&&await q('SELECT * FROM t WHERE token=?',tok).first();
  if(!live(t))return J({error:'Login again'},401);
  const d=await q('SELECT data,ver FROM d WHERE slug=?',t.slug).first(),ver=d?.ver||0;
  if(p==='jnew'){const k=rnd();await q('INSERT INTO j VALUES(?,?,?,?,?,NULL)',k,t.slug,b.item,b.n,JSON.stringify(b.info)).run();return J({k});}
  if(p==='jlist')return J({list:(await q('SELECT k,item,n,scores FROM j WHERE slug=? AND scores IS NOT NULL',t.slug).all()).results});
  if(p==='jdone'){await q('DELETE FROM j WHERE k=? AND slug=?',b.k,t.slug).run();return J({ok:1});}
- if(p==='ver')return J({ver});
+ if(p==='ver')return J({ver,name:t.name});
+ if(p==='rlist')return J({list:(await q('SELECT team,entries FROM r WHERE slug=?',t.slug).all()).results});
+ if(p==='rdone'){await q('DELETE FROM r WHERE slug=? AND team=?',t.slug,b.team).run();return J({ok:1});}
  if(p==='pull')return J({ver,data:JSON.parse(d?.data||'null')});
  if(p==='push'){const data=JSON.stringify(b.data),pub=JSON.stringify(b.pub);
   if(data.length+pub.length>900000)return J({error:'Data too large'},413);
