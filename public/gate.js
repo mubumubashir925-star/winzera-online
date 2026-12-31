@@ -1,0 +1,15 @@
+(function(){
+var L=localStorage,i=new URLSearchParams(location.search).get('i'),C=JSON.parse(L.getItem('wz-cloud')||'null');
+if(L.getItem('wz-wipe')){indexedDB.deleteDatabase('WinzeraDB');Object.keys(L).forEach(function(k){if(/^sav_|^wz-(league|show)$/.test(k))L.removeItem(k)});L.removeItem('wz-wipe')}
+if(C&&C.token&&(!i||i===C.slug)){fetch('/api/ver',{headers:{authorization:'Bearer '+C.token}}).then(function(r){if(r.status===401){L.removeItem('wz-cloud');location.reload()}}).catch(function(){});return}
+var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#0d1526;display:flex;align-items:center;justify-content:center;padding:20px;font:15px system-ui';
+var s='style="display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:13px;border-radius:10px;border:1px solid #cbd3df;font:inherit"';
+d.innerHTML='<form style="background:#fff;color:#14213d;padding:28px;border-radius:16px;width:100%;max-width:340px"><h2 style="margin:0">Winzera</h2><p style="color:#687386">Institution login</p><input id="gu" placeholder="Institution username" autocomplete="username" autocapitalize="none" required '+s+'><input id="gp" type="password" placeholder="Password" autocomplete="current-password" required '+s+'><button '+s.replace('border:1px solid #cbd3df','border:0;background:#14213d;color:#fff')+'>Sign in</button><p id="ge" style="color:#b3261e"></p></form>';
+document.body.appendChild(d);var u=d.querySelector('#gu'),e=d.querySelector('#ge');u.value=i||'';
+d.querySelector('form').onsubmit=function(v){v.preventDefault();var slug=u.value.trim().toLowerCase();e.textContent='';
+fetch('/api/login',{method:'POST',body:JSON.stringify({slug:slug,password:d.querySelector('#gp').value})}).then(function(r){return r.json()}).then(function(j){
+if(!j.token){e.textContent=j.error;return}
+var last=L.getItem('wz-last')||(C&&C.slug);
+if(last&&last!==slug){if(!confirm('This device has data from "'+last+'". It will be removed. Unsynced changes will be lost. Continue?'))return;L.setItem('wz-wipe','1')}
+L.setItem('wz-last',slug);L.setItem('wz-cloud',JSON.stringify({slug:slug,token:j.token,ver:0,fresh:1}));location.replace('/')}).catch(function(){e.textContent='No internet connection'})};
+})();

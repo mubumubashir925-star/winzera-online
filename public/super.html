@@ -15,18 +15,18 @@ const $=id=>document.getElementById(id),e=s=>String(s).replace(/[&<>"']/g,c=>'&#
 let T=sessionStorage.getItem('su')||'',L=[];
 function show(on){$('login').hidden=on;$('app').hidden=!on}
 async function api(b){try{const r=await fetch('/api/super',{method:'POST',headers:{authorization:'Bearer '+T},body:JSON.stringify(b)}),j=await r.json();
-if(j.error){if(r.status===401){show(false);$('ed').close()}alert(j.error);return}return j}catch(x){alert('Server error. D1 binding check ചെയ്യുക')}}
+if(j.error){if(r.status===401){show(false);$('ed').close()}alert(j.error);return}return j}catch(x){alert('Server error. Check the D1 binding.')}}
 function set(j){if(!j)return;L=j.list;show(true);draw()}
 function draw(){$('s1').textContent=L.length;$('s2').textContent=L.filter(x=>x.active).length;$('s3').textContent=L.reduce((a,x)=>a+x.n,0);
 const q=$('find').value.toLowerCase(),f=$('f').value;
-$('list').innerHTML=L.map((x,i)=>(f&&String(x.active)!==f)||!(x.name+' '+x.slug).toLowerCase().includes(q)?'':'<details class="c"><summary><b>'+e(x.name)+'</b><small><span class="'+(x.active?'on">● Active':'off">● Disabled')+'</span> | '+e(x.slug)+' | '+x.n+' participants'+(x.until?' | until '+e(x.until):'')+'</small></summary><div class="row"><button onclick="edit('+i+')">Edit</button><button onclick="link('+i+')">Result link</button><button class="del" onclick="del('+i+')">Delete</button></div></details>').join('')||'<p>Institution ഒന്നുമില്ല. + Add institution അമർത്തുക.</p>'}
+$('list').innerHTML=L.map((x,i)=>(f&&String(x.active)!==f)||!(x.name+' '+x.slug).toLowerCase().includes(q)?'':'<details class="c"><summary><b>'+e(x.name)+'</b><small><span class="'+(x.active?'on">● Active':'off">● Disabled')+'</span> | '+e(x.slug)+' | '+x.n+' participants'+(x.until?' | until '+e(x.until):'')+'</small></summary><div class="row"><button onclick="edit('+i+')">Edit</button><button onclick="link('+i+')">Public link</button><button class="del" onclick="del('+i+')">Delete</button></div></details>').join('')||'<p>No institutions yet. Tap + Add institution.</p>'}
 function edit(i){const x=L[i];$('ef').reset();$('et').textContent=x?'Edit institution':'Add institution';$('slug').value=x?x.slug:'';$('slug').readOnly=!!x;$('nm').value=x?x.name:'';$('un').value=x?x.until:'';$('ac').checked=x?!!x.active:true;$('np').required=!x;$('np').placeholder=x?'New password (blank = same)':'Password (8+)';$('ed').showModal()}
-function link(i){prompt('Result link',location.origin+'/view.html?s='+L[i].slug)}
-async function del(i){const s=L[i].slug;if(prompt('എല്ലാ data-യും പോകും. Delete ചെയ്യാൻ ID type ചെയ്യുക: '+s)===s)set(await api({action:'delete',slug:s}))}
+function link(i){prompt('Public link (app login: add /admin)',location.origin+'/'+L[i].slug)}
+async function del(i){const s=L[i].slug;if(prompt('All data will be lost. Type the ID to delete: '+s)===s)set(await api({action:'delete',slug:s}))}
 $('login').onsubmit=async v=>{v.preventDefault();const j=await api({action:'login',user:$('lu').value.trim(),password:$('lp').value});if(!j)return;T=j.token;sessionStorage.setItem('su',T);$('login').reset();set(await api({}))};
-$('ef').onsubmit=async v=>{v.preventDefault();const slug=$('slug').value.trim();if(!$('slug').readOnly&&L.some(x=>x.slug===slug))return alert('ഈ ID നിലവിലുണ്ട്');
+$('ef').onsubmit=async v=>{v.preventDefault();const slug=$('slug').value.trim();if(!$('slug').readOnly&&L.some(x=>x.slug===slug))return alert('This ID already exists');
 const j=await api({action:'save',slug,name:$('nm').value.trim(),password:$('np').value,until:$('un').value,active:$('ac').checked});if(j){$('ed').close();set(j)}};
-$('cf').onsubmit=async v=>{v.preventDefault();if(await api({action:'creds',old:$('co').value,user:$('cu').value.trim(),password:$('cp').value})){$('cd').close();alert('മാറ്റി. പുതിയ login ഉപയോഗിക്കുക');T='';show(false)}$('cf').reset()};
+$('cf').onsubmit=async v=>{v.preventDefault();if(await api({action:'creds',old:$('co').value,user:$('cu').value.trim(),password:$('cp').value})){$('cd').close();alert('Changed. Sign in with the new login.');T='';show(false)}$('cf').reset()};
 $('add').onclick=()=>edit(-1);$('cl').onclick=()=>$('cd').showModal();$('out').onclick=()=>{T='';sessionStorage.removeItem('su');show(false)};
 $('find').oninput=$('f').onchange=draw;
 if(T)api({}).then(set);

@@ -4,6 +4,6 @@ const u='/api/judge?k='+encodeURIComponent(new URLSearchParams(location.search).
 fetch(u).then(r=>r.json()).then(j=>{if(j.error)return o.textContent=j.error;I=j;
 o.innerHTML='<h2>'+e(j.item)+'</h2><p>Judge '+e(j.judge)+' · Max '+e(j.max)+'</p>'+j.codes.map((c,i)=>'<p>Code '+e(c)+' <input type="number" inputmode="decimal" min="0" max="'+e(j.max)+'" id="m'+i+'">').join('')+'<button onclick="send()">Submit marks</button>'});
 async function send(){const s={};for(let i=0;i<I.codes.length;i++){const v=document.getElementById('m'+i).value;if(v===''||v<0||+v>I.max)return alert('Code '+I.codes[i]+': 0 - '+I.max);s[I.codes[i]]=v}
-if(!confirm('Submit ചെയ്താൽ പിന്നെ മാറ്റാൻ പറ്റില്ല'))return;
-const j=await (await fetch(u,{method:'POST',body:JSON.stringify({scores:s})})).json();o.textContent=j.error||'Marks അയച്ചു. നന്ദി!'}
+if(!confirm('You cannot change marks after submitting. Continue?'))return;
+const j=await (await fetch(u,{method:'POST',body:JSON.stringify({scores:s})})).json();o.textContent=j.error||'Marks sent. Thank you!'}
 </script>

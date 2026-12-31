@@ -1,9 +1,20 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:16px system-ui;max-width:640px;margin:auto;padding:16px}input,button{font:inherit;padding:8px;margin:4px 0}td{padding:4px 8px;border-bottom:1px solid #ccc}</style><script>const e=s=>String(s).replace(/[&<>"\x27]/g,c=>"&#"+c.charCodeAt(0)+";")</script>
-<title>Results</title><div id="o">Loading…</div><script>
-async function load(){const j=await (await fetch('/api/public?s='+encodeURIComponent(new URLSearchParams(location.search).get('s')))).json();
-const t=r=>'<table>'+r.map(x=>'<tr>'+x.map(c=>'<td>'+e(c)).join('')).join('')+'</table>';
-o.innerHTML=j.error?e(j.error):'<h1>'+e(j.name)+'</h1>'+(j.pub?'<h2>Team points</h2>'+t(j.pub.teams.sort((a,b)=>b[1]-a[1]))+j.pub.items.map(i=>'<h3>'+e(i.name)+' ('+e(i.section)+')</h3>'+t(i.rows)).join(''):'Results ആയിട്ടില്ല')+(j.league||[]).map(league).join('')}
-function league(L){const P=L.n.map(n=>[n,0,0,0,0,0]),ms=L.ms||[];ms.forEach(m=>{const a=P[m.a],b=P[m.b];if(m.s==null||!a||!b)return;a[1]++;b[1]++;if(m.s===m.t){a[3]++;b[3]++;a[5]+=L.d;b[5]+=L.d}else{const [w,x]=m.s>m.t?[a,b]:[b,a];w[2]++;x[4]++;w[5]+=L.w}});
-const N=i=>i==null?'TBD':i<0?'Bye':L.n[i],tb=r=>'<table>'+r.map(x=>'<tr>'+x.map(c=>'<td>'+e(c)).join('')).join('')+'</table>';
-return '<h2>'+e(L.name)+'</h2>'+tb([['Team','P','W','D','L','Pts'],...P.sort((a,b)=>b[5]-a[5])])+'<h3>Matches</h3>'+tb(ms.concat((L.ko||[]).flat()).map(m=>[N(m.a),m.s==null?'vs':m.s+' - '+m.t,N(m.b)]))}
-load();setInterval(load,30000)</script>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Winzera Results</title>
+<style>body{margin:0;font:15px system-ui;background:#f1f4f9;color:#17202e}header{background:#14213d;color:#fff;text-align:center;padding:26px 16px}h1{margin:0;font-size:24px}header small{color:#ffc857}main{max-width:720px;margin:auto;padding:14px}nav{display:flex;gap:8px;overflow-x:auto}nav button{font:600 14px system-ui;border:1px solid #cbd3df;background:#fff;color:#17202e;border-radius:20px;padding:9px 16px;white-space:nowrap}nav .on{background:#14213d;color:#fff}
+section{background:#fff;border:1px solid #e0e5ee;border-radius:14px;padding:14px;margin-top:12px;overflow-x:auto}h3{margin:0 0 8px}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px 6px;border-top:1px solid #edf0f5}input{box-sizing:border-box;width:100%;font:inherit;padding:11px;border-radius:10px;border:1px solid #cbd3df;margin-top:12px}</style>
+<header><h1 id="h">Loading...</h1><small>Live results</small></header><main><nav id="n"></nav><input id="f" placeholder="Search name, team or item"><div id="o"></div></main>
+<script>
+const e=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),s=new URLSearchParams(location.search).get('s')||location.pathname.split('/')[1];
+let P={},tab;
+const tb=(h,r)=>'<table><tr>'+h.map(c=>'<th>'+c).join('')+r.map(x=>'<tr>'+x.map(c=>'<td>'+e(c)).join('')).join('')+'</table>',card=(t,b)=>'<section><h3>'+e(t)+'</h3>'+b+'</section>';
+function league(l){const R=l.n.map(n=>[n,0,0,0,0,0]);l.ms.forEach(m=>{const a=R[m.a],b=R[m.b];if(m.s==null||!a||!b)return;a[1]++;b[1]++;if(m.s===m.t){a[3]++;b[3]++;a[5]+=l.d;b[5]+=l.d}else{const [w,x]=m.s>m.t?[a,b]:[b,a];w[2]++;x[4]++;w[5]+=l.w}});
+const N=i=>i==null?'TBD':i<0?'Bye':l.n[i];return (l.table?card(l.name+' - Points table',tb(['Name','P','W','D','L','Pts'],R.sort((a,b)=>b[5]-a[5]))):'')+(l.matches?card(l.name+' - Matches',tb(['Home','Score','Away'],l.ms.map(m=>[N(m.a),m.s==null?'vs':m.s+' - '+m.t,N(m.b)]))):'')}
+function draw(){const T={};if(P.teams)T.Standings=card('Team standings',tb(['#','Team','Points'],[...P.teams].sort((a,b)=>b[1]-a[1]).map((x,i)=>[i+1,...x])));
+const q=f.value.toLowerCase();
+if(P.items)T.Results=P.items.filter(i=>JSON.stringify(i).toLowerCase().includes(q)).map(i=>card(i.name+' | '+i.section,tb(['#','Name','Team'],i.rows))).join('')||'<section>No results yet</section>';
+if(P.schedule)T.Schedule=card('Programme schedule',tb(['Item','Section','Stage','Time'],P.schedule.filter(x=>x.join(' ').toLowerCase().includes(q))));
+const l=(P.league||[]).map(league).join('');if(l)T.League=l;
+const k=Object.keys(T);if(!T[tab])tab=k[0];f.hidden=!(tab==='Results'||tab==='Schedule');
+n.innerHTML=k.map(x=>'<button class="'+(x===tab?'on':'')+'">'+x+'</button>').join('');o.innerHTML=T[tab]||'<section>Nothing published yet</section>'}
+async function load(){try{const j=await (await fetch('/api/public?s='+encodeURIComponent(s))).json();if(j.error){h.textContent=j.error;return}h.textContent=document.title=j.name;P=j.pub||{};draw()}catch(x){}}
+n.onclick=v=>{if(v.target.tagName==='BUTTON'){tab=v.target.textContent;draw()}};f.oninput=draw;load();setInterval(load,30000);
+</script>
