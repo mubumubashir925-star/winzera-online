@@ -2,5 +2,8 @@
 <title>Results</title><div id="o">Loading…</div><script>
 async function load(){const j=await (await fetch('/api/public?s='+encodeURIComponent(new URLSearchParams(location.search).get('s')))).json();
 const t=r=>'<table>'+r.map(x=>'<tr>'+x.map(c=>'<td>'+e(c)).join('')).join('')+'</table>';
-o.innerHTML=j.error?e(j.error):'<h1>'+e(j.name)+'</h1>'+(j.pub?'<h2>Team points</h2>'+t(j.pub.teams.sort((a,b)=>b[1]-a[1]))+j.pub.items.map(i=>'<h3>'+e(i.name)+' ('+e(i.section)+')</h3>'+t(i.rows)).join(''):'Results ആയിട്ടില്ല')}
+o.innerHTML=j.error?e(j.error):'<h1>'+e(j.name)+'</h1>'+(j.pub?'<h2>Team points</h2>'+t(j.pub.teams.sort((a,b)=>b[1]-a[1]))+j.pub.items.map(i=>'<h3>'+e(i.name)+' ('+e(i.section)+')</h3>'+t(i.rows)).join(''):'Results ആയിട്ടില്ല')+(j.league||[]).map(league).join('')}
+function league(L){const P=L.n.map(n=>[n,0,0,0,0,0]),ms=L.ms||[];ms.forEach(m=>{const a=P[m.a],b=P[m.b];if(m.s==null||!a||!b)return;a[1]++;b[1]++;if(m.s===m.t){a[3]++;b[3]++;a[5]+=L.d;b[5]+=L.d}else{const [w,x]=m.s>m.t?[a,b]:[b,a];w[2]++;x[4]++;w[5]+=L.w}});
+const N=i=>i==null?'TBD':i<0?'Bye':L.n[i],tb=r=>'<table>'+r.map(x=>'<tr>'+x.map(c=>'<td>'+e(c)).join('')).join('')+'</table>';
+return '<h2>'+e(L.name)+'</h2>'+tb([['Team','P','W','D','L','Pts'],...P.sort((a,b)=>b[5]-a[5])])+'<h3>Matches</h3>'+tb(ms.concat((L.ko||[]).flat()).map(m=>[N(m.a),m.s==null?'vs':m.s+' - '+m.t,N(m.b)]))}
 load();setInterval(load,30000)</script>

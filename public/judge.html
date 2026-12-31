@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:16px system-ui;max-width:640px;margin:auto;padding:16px}input,button{font:inherit;padding:8px;margin:4px 0}td{padding:4px 8px;border-bottom:1px solid #ccc}</style><script>const e=s=>String(s).replace(/[&<>"\x27]/g,c=>"&#"+c.charCodeAt(0)+";")</script>
+<title>Judge</title><div id="o">Loading…</div><script>
+const u='/api/judge?k='+encodeURIComponent(new URLSearchParams(location.search).get('k'));let I;
+fetch(u).then(r=>r.json()).then(j=>{if(j.error)return o.textContent=j.error;I=j;
+o.innerHTML='<h2>'+e(j.item)+'</h2><p>Judge '+e(j.judge)+' · Max '+e(j.max)+'</p>'+j.codes.map((c,i)=>'<p>Code '+e(c)+' <input type="number" inputmode="decimal" min="0" max="'+e(j.max)+'" id="m'+i+'">').join('')+'<button onclick="send()">Submit marks</button>'});
+async function send(){const s={};for(let i=0;i<I.codes.length;i++){const v=document.getElementById('m'+i).value;if(v===''||v<0||+v>I.max)return alert('Code '+I.codes[i]+': 0 - '+I.max);s[I.codes[i]]=v}
+if(!confirm('Submit ചെയ്താൽ പിന്നെ മാറ്റാൻ പറ്റില്ല'))return;
+const j=await (await fetch(u,{method:'POST',body:JSON.stringify({scores:s})})).json();o.textContent=j.error||'Marks അയച്ചു. നന്ദി!'}
+</script>

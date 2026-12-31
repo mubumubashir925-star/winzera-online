@@ -28,10 +28,26 @@ async function sync(){if(!C||busy||stop||!navigator.onLine)return;busy=true;try{
   C.ver=v.ver}
  if(dirty){var s=sig(),r=await api('push',{ver:C.ver,data:snap(),pub:pub()});if(r.status!==200){say(r.error);return}C.ver=r.ver;C.sig=s;keep()}
  say('Synced')}catch(e){say('Offline')}finally{busy=false}}
+async function judgeLink(){var cfg=DB.config(),M=DB.marks(),L=DB.items().filter(function(i){return !i.declared&&M.some(function(m){return m.itemId===i.id&&m.codeLetter})});
+ if(!L.length)return alert('ആദ്യം item-ന് code letters save ചെയ്യുക');
+ var i=L[prompt('Item number:\n'+L.map(function(x,n){return (n+1)+'. '+x.name+' ('+x.section+')'}).join('\n'))-1];if(!i)return;
+ var max=Math.min(3,parseInt(cfg.maxJudges)||3),n=Number(prompt('Judge number (1-'+max+')','1'));if(!(n>=1&&n<=max))return;
+ var r=await api('jnew',{item:i.id,n:n,info:{item:i.name+' ('+i.section+')',max:parseInt(cfg.maxMarks)||100,codes:M.filter(function(m){return m.itemId===i.id&&m.codeLetter}).map(function(m){return m.codeLetter}).sort()}});
+ if(r.k)prompt('Judge-ന് ഈ link അയക്കൂ',location.origin+'/judge.html?k='+r.k);else alert(r.error)}
+async function judgeApply(){var r=await api('jlist');if(!r.list||!r.list.length)return alert(r.error||'പുതിയ marks ഇല്ല');
+ var cfg=DB.config(),M=DB.marks(),I=DB.items(),done=[],nj=parseInt(cfg.maxJudges)||3,mx=nj*(parseInt(cfg.maxMarks)||100);
+ r.list.forEach(function(x){var it=I.find(function(i){return i.id===x.item}),s=JSON.parse(x.scores);
+  if(!it||!confirm(it.name+' - Judge '+x.n+'\n'+Object.keys(s).map(function(c){return c+': '+s[c]}).join('\n')+'\n\nApply ചെയ്യണോ?'))return;
+  M.forEach(function(m){if(m.itemId!==it.id||!(m.codeLetter in s))return;m['mark'+x.n]=s[m.codeLetter];
+   m.total=(m.mark1||0)+(m.mark2||0)+(m.mark3||0);m.maximum=mx;var p=Math.min(100,m.total/mx*100);m.pct=Math.round(p*10)/10;m.grade=calcGrade(p);
+   m.point=cfg.gradePointsEnabled===false?0:(it.type==='group'?calcGrpGradePoints:calcIndvGradePoints)(m.grade,cfg)});
+  it.declared=false;done.push(x.k)});
+ if(!done.length)return;DB.saveMarks(M);DB.saveItems(I);
+ for(var k of done)await api('jdone',{k:k});stop=true;setTimeout(function(){location.reload()},1000)}
 btn.onclick=async function(){
- if(C){var a=prompt('1 = Sync now\n2 = Result link\n3 = Logout','1');
+ if(C){var a=prompt('1 = Sync now\n2 = Result link\n3 = Logout\n4 = Judge link\n5 = Judge marks apply','1');
   if(a==='1')sync();if(a==='2')prompt('ഈ link share ചെയ്യൂ',location.origin+'/view.html?s='+C.slug);
-  if(a==='3'){localStorage.removeItem(K);C=null;say('Login')}return}
+  if(a==='4')judgeLink();if(a==='5')judgeApply();if(a==='3'){localStorage.removeItem(K);C=null;say('Login')}return}
  var slug=prompt('Institution ID'),pw=slug&&prompt('Password');if(!pw)return;
  var j=await api('login',{slug:slug,password:pw});if(!j.token)return alert(j.error);
  C={slug:slug,token:j.token,ver:0};var v=await api('ver');

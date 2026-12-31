@@ -2,5 +2,6 @@
 <title>Super Admin</title><h1>Super Admin</h1><input id="pw" type="password" placeholder="Super password"><button onclick="call({})">Open</button>
 <h3>Add / edit</h3><input id="slug" placeholder="ID (eg: nhs-fest)"><input id="nm" placeholder="Name"><input id="np" type="password" placeholder="Password (blank = same)"><label> Valid until <input id="un" type="date"></label><label> <input id="ac" type="checkbox" checked> Active</label> <button onclick="call({action:'save',slug:slug.value.trim(),name:nm.value,password:np.value,until:un.value,active:ac.checked})">Save</button><table id="l"></table><script>
 let L=[];async function call(b){const j=await (await fetch('/api/super',{method:'POST',headers:{authorization:'Bearer '+pw.value},body:JSON.stringify(b)})).json();
-if(j.error)return alert(j.error);L=j.list;l.innerHTML=L.map((x,i)=>'<tr><td>'+e(x.name)+'<td>'+e(x.slug)+'<td>'+(x.active?'Active':'Off')+'<td>'+e(x.until)+'<td><button onclick="ed('+i+')">Edit</button>').join('')}
+if(j.error)return alert(j.error);L=j.list;l.innerHTML=L.map((x,i)=>'<tr><td>'+e(x.name)+'<td>'+e(x.slug)+'<td>'+(x.active?'Active':'Off')+'<td>'+e(x.until)+'<td><button onclick="ed('+i+')">Edit</button> <button onclick="del('+i+')">Delete</button>').join('')}
+function del(i){const s=L[i].slug;if(prompt('എല്ലാ data-യും പോകും. Delete ചെയ്യാൻ ID type ചെയ്യുക: '+s)===s)call({action:'delete',slug:s})}
 function ed(i){const x=L[i];slug.value=x.slug;nm.value=x.name;un.value=x.until;ac.checked=!!x.active}</script>
