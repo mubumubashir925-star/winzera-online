@@ -13,11 +13,10 @@ export async function onRequest({request:r,env}){
  const live=t=>t&&t.active&&(!t.until||t.until>=new Date().toISOString().slice(0,10));
  if(p==='public'){const s=u.searchParams.get('s');const t=await q('SELECT * FROM t WHERE slug=?',s).first();
   if(!live(t))return J({error:'Not found'},404);
-  const d=await q('SELECT pub FROM d WHERE slug=?',s).first();const l=await q("SELECT json_extract(data,'$.league') l FROM d WHERE slug=?",s).first();
-  return J({name:t.name,league:JSON.parse(l?.l||'[]'),pub:JSON.parse(d?.pub||'null')});}
+  const d=await q('SELECT pub FROM d WHERE slug=?',s).first();return J({name:t.name,pub:JSON.parse(d?.pub||'null')});}
  if(p==='judge'){const x=await q('SELECT * FROM j WHERE k=?',u.searchParams.get('k')).first();
   if(!x||!live(await q('SELECT * FROM t WHERE slug=?',x.slug).first()))return J({error:'Link invalid or closed'},404);
-  if(x.scores)return J({error:'Marks submit ചെയ്തു കഴിഞ്ഞു'},409);
+  if(x.scores)return J({error:'Marks already submitted'},409);
   const i=JSON.parse(x.info);
   if(r.method==='POST'){const s={};for(const c of i.codes){const v=Number(b.scores?.[c]);if(b.scores?.[c]!==''&&v>=0&&v<=i.max)s[c]=v;}
    await q('UPDATE j SET scores=? WHERE k=? AND scores IS NULL',JSON.stringify(s),x.k).run();return J({ok:1});}
@@ -32,11 +31,11 @@ export async function onRequest({request:r,env}){
   if(!S.token||tok!==S.token||S.exp<Date.now())return J({error:'Login again'},401);
   if(b.action==='creds'){
    const user=S.u||env.SUPER_USER||'admin';
-   if(!await check(user,b.old))return J({error:'Current password തെറ്റാണ്'},400);
+   if(!await check(user,b.old))return J({error:'Current password is wrong'},400);
    if(!(b.user?.length>=3&&b.password?.length>=8))return J({error:'Username 3+, password 8+ characters'},400);
    S.u=b.user;S.salt=rnd();S.h=await hash(b.password,S.salt);S.token=null;await put();return J({ok:1})}
   if(b.action==='save'){
-   if(!/^[a-z0-9-]{3,30}$/.test(b.slug))return J({error:'ID: a-z 0-9 - (3-30)'},400);
+   if(!/^[a-z0-9-]{3,30}$/.test(b.slug)||['super','judge','view','admin','index','icons','api'].includes(b.slug))return J({error:'ID: a-z 0-9 - (3-30)'},400);
    const t=await q('SELECT * FROM t WHERE slug=?',b.slug).first();
    if(!t&&!(b.password?.length>=8))return J({error:'Password 8+ characters'},400);
    const salt=b.password?rnd():t.salt,h=b.password?await hash(b.password,salt):t.hash;
