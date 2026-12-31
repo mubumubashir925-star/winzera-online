@@ -6,13 +6,22 @@ return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
 export async function onRequest({request:r,env}){
  const D=env.DB,u=new URL(r.url),p=u.pathname.slice(5),q=(s,...a)=>D.prepare(s).bind(...a);
  await D.batch([q('CREATE TABLE IF NOT EXISTS t(slug TEXT PRIMARY KEY,name TEXT,salt TEXT,hash TEXT,active INTEGER DEFAULT 1,until TEXT DEFAULT "",token TEXT)'),
-  q('CREATE TABLE IF NOT EXISTS d(slug TEXT PRIMARY KEY,data TEXT,pub TEXT,ver INTEGER)')]);
+  q('CREATE TABLE IF NOT EXISTS d(slug TEXT PRIMARY KEY,data TEXT,pub TEXT,ver INTEGER)'),
+  q('CREATE TABLE IF NOT EXISTS j(k TEXT PRIMARY KEY,slug TEXT,item INTEGER,n INTEGER,info TEXT,scores TEXT)')]);
  const b=r.method==='POST'?await r.json().catch(()=>({})):{};
  const tok=(r.headers.get('authorization')||'').slice(7);
  const live=t=>t&&t.active&&(!t.until||t.until>=new Date().toISOString().slice(0,10));
  if(p==='public'){const s=u.searchParams.get('s');const t=await q('SELECT * FROM t WHERE slug=?',s).first();
   if(!live(t))return J({error:'Not found'},404);
-  const d=await q('SELECT pub FROM d WHERE slug=?',s).first();return J({name:t.name,pub:JSON.parse(d?.pub||'null')});}
+  const d=await q('SELECT pub FROM d WHERE slug=?',s).first();const l=await q("SELECT json_extract(data,'$.league') l FROM d WHERE slug=?",s).first();
+  return J({name:t.name,league:JSON.parse(l?.l||'[]'),pub:JSON.parse(d?.pub||'null')});}
+ if(p==='judge'){const x=await q('SELECT * FROM j WHERE k=?',u.searchParams.get('k')).first();
+  if(!x||!live(await q('SELECT * FROM t WHERE slug=?',x.slug).first()))return J({error:'Link invalid or closed'},404);
+  if(x.scores)return J({error:'Marks submit ചെയ്തു കഴിഞ്ഞു'},409);
+  const i=JSON.parse(x.info);
+  if(r.method==='POST'){const s={};for(const c of i.codes){const v=Number(b.scores?.[c]);if(b.scores?.[c]!==''&&v>=0&&v<=i.max)s[c]=v;}
+   await q('UPDATE j SET scores=? WHERE k=? AND scores IS NULL',JSON.stringify(s),x.k).run();return J({ok:1});}
+  return J({...i,judge:x.n});}
  if(p==='super'){
   if(!env.SUPER_PASSWORD||tok!==env.SUPER_PASSWORD)return J({error:'Wrong password'},401);
   if(b.action==='save'){
@@ -21,6 +30,7 @@ export async function onRequest({request:r,env}){
    if(!t&&!(b.password?.length>=8))return J({error:'Password 8+ characters'},400);
    const salt=b.password?rnd():t.salt,h=b.password?await hash(b.password,salt):t.hash;
    await q('INSERT OR REPLACE INTO t VALUES(?,?,?,?,?,?,?)',b.slug,b.name||t?.name||b.slug,salt,h,b.active?1:0,b.until||'',b.password?null:t.token).run();}
+  if(b.action==='delete')await D.batch(['t','d','j'].map(n=>q('DELETE FROM '+n+' WHERE slug=?',b.slug)));
   return J({list:(await q('SELECT slug,name,active,until FROM t ORDER BY name').all()).results});}
  if(p==='login'){const t=await q('SELECT * FROM t WHERE slug=?',b.slug||'').first();
   if(!live(t)||await hash(b.password||'',t.salt)!==t.hash)return J({error:'Wrong ID/password or account disabled'},401);
@@ -28,6 +38,9 @@ export async function onRequest({request:r,env}){
  const t=tok&&await q('SELECT * FROM t WHERE token=?',tok).first();
  if(!live(t))return J({error:'Login again'},401);
  const d=await q('SELECT data,ver FROM d WHERE slug=?',t.slug).first(),ver=d?.ver||0;
+ if(p==='jnew'){const k=rnd();await q('INSERT INTO j VALUES(?,?,?,?,?,NULL)',k,t.slug,b.item,b.n,JSON.stringify(b.info)).run();return J({k});}
+ if(p==='jlist')return J({list:(await q('SELECT k,item,n,scores FROM j WHERE slug=? AND scores IS NOT NULL',t.slug).all()).results});
+ if(p==='jdone'){await q('DELETE FROM j WHERE k=? AND slug=?',b.k,t.slug).run();return J({ok:1});}
  if(p==='ver')return J({ver});
  if(p==='pull')return J({ver,data:JSON.parse(d?.data||'null')});
  if(p==='push'){const data=JSON.stringify(b.data),pub=JSON.stringify(b.pub);
