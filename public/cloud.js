@@ -20,7 +20,7 @@ function pub(){var h=show(),I=DB.items(),P=DB.participants(),G=DB.groups(),o={};
 function api(p,b){return fetch('/api/'+p,{method:b?'POST':'GET',headers:{authorization:'Bearer '+(C&&C.token)},body:b&&JSON.stringify(b)}).then(function(r){return r.json().then(function(j){j.status=r.status;return j})})}
 function keep(){localStorage.setItem(K,JSON.stringify(C))}
 var btn=document.createElement('button');btn.style.cssText='position:fixed;left:10px;bottom:90px;z-index:9999;padding:8px 12px;border-radius:20px;border:1px solid #888;background:#123;color:#fff';
-function say(t){btn.textContent='☁ '+t}say('Menu');document.body.appendChild(btn);
+function say(t){btn.textContent='☁ '+t}say('Share & Settings');document.body.appendChild(btn);
 async function pull(){var j=await api('pull');if(!j.data)return;
  var photos={};DB.participants().forEach(function(p){photos[p.chestNo]=p.photo});
  j.data.participants.forEach(function(p){p.photo=photos[p.chestNo]||null});
@@ -33,7 +33,7 @@ async function sync(){if(!C||busy||stop||!navigator.onLine)return;busy=true;try{
   if(!dirty||confirm('Newer data is available online. OK = download it (changes on this device are lost). Cancel = upload this device\'s data.'))return await pull();
   C.ver=v.ver}
  if(dirty){var s=sig(),r=await api('push',{ver:C.ver,data:snap(),pub:pub()});if(r.status!==200){say(r.error);return}C.ver=r.ver;C.sig=s;keep()}
- say('Synced')}catch(e){say('Offline')}finally{busy=false}}
+ say('Share & Settings (synced)')}catch(e){say('Share & Settings (offline)')}finally{busy=false}}
 async function judgeLink(){var cfg=DB.config(),M=DB.marks(),L=DB.items().filter(function(i){return !i.declared&&M.some(function(m){return m.itemId===i.id&&m.codeLetter})});
  if(!L.length)return alert('Save code letters for an item first');
  var i=L[prompt('Item number:\n'+L.map(function(x,n){return (n+1)+'. '+x.name+' ('+x.section+')'}).join('\n'))-1];if(!i)return;
@@ -53,15 +53,18 @@ async function judgeApply(){var r=await api('jlist');if(!r.list||!r.list.length)
 function options(){var h=show(),d=document.createElement('dialog');d.style.cssText='border:0;border-radius:14px;padding:20px;font:15px system-ui;width:min(90vw,340px);background:#fff;color:#14213d';
  var names={teams:'Fest: Team standings',results:'Fest: Declared results',grades:'Fest: Grades',marks:'Fest: Marks',schedule:'Fest: Programme schedule',table:'League: Points table',matches:'League: Fixtures and scores'};
  function row(a,t){return '<button data-a="'+a+'" style="display:block;width:100%;margin-top:8px;padding:11px;border-radius:9px;border:1px solid #cbd3df;background:#f4f6fa;color:#14213d;font:inherit">'+t+'</button>'}
- d.innerHTML='<b>Public page shows</b>'+Object.keys(names).map(function(k){return '<label style="display:block;padding:7px 0"><input type="checkbox" data-k="'+k+'"'+(h[k]?' checked':'')+'> '+names[k]+'</label>'}).join('')+row('link','Public link')+row('judge','Create judge link')+row('apply','Apply judge marks')+row('out','Sign out')+row('x','Close');
+ var url=location.origin+'/'+C.slug,msg='Live results: '+url;
+ d.innerHTML='<b>Public link</b><p style="word-break:break-all;background:#f4f6fa;padding:10px;border-radius:9px;margin:8px 0">'+url+'</p>'+row('copy','Copy link')+row('wa','Share on WhatsApp')+row('open','View public page')+'<p><b>Show on public page</b></p>'+Object.keys(names).map(function(k){return '<label style="display:block;padding:6px 0"><input type="checkbox" data-k="'+k+'"'+(h[k]?' checked':'')+'> '+names[k]+'</label>'}).join('')+'<p><b>Judges</b></p>'+row('judge','Create judge link')+row('apply','Apply judge marks')+'<p></p>'+row('out','Sign out')+row('x','Close');
  d.onchange=function(ev){var o=show();o[ev.target.dataset.k]=ev.target.checked?1:0;localStorage.setItem('wz-show',JSON.stringify(o));sync()};
  d.onclick=function(ev){var a=ev.target.dataset.a;if(!a)return;d.remove();
-  if(a==='link')prompt('Public link',location.origin+'/'+C.slug);if(a==='judge')judgeLink();if(a==='apply')judgeApply();
+  if(a==='copy')navigator.clipboard.writeText(url).then(function(){alert('Link copied')},function(){prompt('Copy this link',url)});if(a==='wa')window.open('https://wa.me/?text='+encodeURIComponent(msg));if(a==='open')window.open(url);if(a==='judge')judgeLink();if(a==='apply')judgeApply();
   if(a==='out'){localStorage.removeItem(K);location.reload()}};
  document.body.appendChild(d);d.showModal()}
 async function start(){if(!C)return;if(C.fresh){try{var v=await api('ver');if(v.status!==200)return say(v.error);delete C.fresh;
   if(v.ver&&(!(DB.participants().length||DB.items().length)||confirm('Replace the data on this device with the online data?')))return await pull();
-  C.ver=v.ver;keep()}catch(e){return say('Offline')}}sync()}
+  C.ver=v.ver;keep()}catch(e){return say('Share & Settings (offline)')}}sync()}
 btn.onclick=function(){if(C)options()};
+var own=window.doAdminLogin;window.doAdminLogin=function(){var u=v('li-admin-user').trim();if(!C||u.toLowerCase()!==C.slug)return own();
+ fetch('/api/login',{method:'POST',body:JSON.stringify({slug:C.slug,password:v('li-admin-pass')})}).then(function(r){return r.json()}).then(function(j){if(!j.token)return own();setSession({role:'admin',since:Date.now()});_enterApp()}).catch(own)};
 setTimeout(start,3000);setInterval(function(){if(C&&!C.fresh)sync();else start()},15000);
 })();
