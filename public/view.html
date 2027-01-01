@@ -22,12 +22,12 @@ if(l.matches){if(l.ms.length)V.Fixtures=groups.map(g=>gn(g)+games(l.ms.filter(m=
 const k=Object.keys(V),on=V[inner[i]]?inner[i]:k[0];return card(l.name,k.length?'<nav class="sub" data-i="'+i+'">'+btns(k,on,'v')+'</nav>'+V[on]:'<p>Nothing published yet</p>')}
 let T_={},I_={};
 function draw(){P=area==='Individual Fest'?{...I_,league:T_.league}:T_;const has=x=>x&&((x.teams||[]).length||(x.items||[]).length||(x.schedule||[]).length);const fest={};if(P.teams)fest.Standings=1;if(P.items)fest.Results=1;if(P.schedule)fest.Schedule=1;
-const L=P.league||[],areas=[];if(has(T_))areas.push('Team Fest');if(has(I_))areas.push('Individual Fest');if(L.length)areas.push('League');if(!areas.includes(area)){area=areas[0];if(area)return draw()}
-top_.innerHTML=areas.length>1?btns(areas,area,'a'):'';const keys=area!=='League'?Object.keys(fest):[];if(!keys.includes(tab))tab=keys[0];n.innerHTML=btns(keys,tab,'t');
-const q=f.value.trim().toLowerCase();f.hidden=!(area==='League'||tab==='Results'||tab==='Schedule');f.placeholder=area==='League'?'Search player or tournament':'Search name, team or item';
-let h='';if(area==='League')h=L.map((l,i)=>!q||(l.name+' '+l.n.join(' ')).toLowerCase().includes(q)?tour(l,i,q):'').join('')||'<section>Nothing found</section>';
-else if(tab==='Standings')h=podium()+card('Standings',tb(['#',area==='Team Fest'?'Team':'Name','Points'],[...P.teams].sort((a,b)=>b[1]-a[1]).map((x,i)=>[i+1,...x])));
-else if(tab==='Results')h=P.items.filter(i=>JSON.stringify(i).toLowerCase().includes(q)).map(i=>card(i.name+' | '+i.section,tb(area==='Team Fest'?['#','Name','Team']:['#','Name'],i.rows))).join('')||'<section>No results yet</section>';
+const L=P.league||[],areas=[];if(has(T_))areas.push('Team Competition');if(has(I_))areas.push('Individual Fest');if(L.length)areas.push('Individual League');if(!areas.includes(area)){area=areas[0];if(area)return draw()}
+top_.innerHTML=areas.length>1?btns(areas,area,'a'):'';const keys=area!=='Individual League'?Object.keys(fest):[];if(!keys.includes(tab))tab=keys[0];n.innerHTML=btns(keys,tab,'t');
+const q=f.value.trim().toLowerCase();f.hidden=!(area==='Individual League'||tab==='Results'||tab==='Schedule');f.placeholder=area==='Individual League'?'Search player or tournament':'Search name, team or item';
+let h='';if(area==='Individual League')h=L.map((l,i)=>!q||(l.name+' '+l.n.join(' ')).toLowerCase().includes(q)?tour(l,i,q):'').join('')||'<section>Nothing found</section>';
+else if(tab==='Standings')h=podium()+card('Standings',tb(['#',area==='Team Competition'?'Team':'Name','Points'],[...P.teams].sort((a,b)=>b[1]-a[1]).map((x,i)=>[i+1,...x])));
+else if(tab==='Results')h=P.items.filter(i=>JSON.stringify(i).toLowerCase().includes(q)).map(i=>card(i.name+' | '+i.section,tb([...(area==='Team Competition'?['#','Name','Team']:['#','Name']),...(P.cols||[])],i.rows))).join('')||'<section>No results yet</section>';
 else if(tab==='Schedule')h=card('Programme schedule',tb(['Item','Section','Stage','Time'],P.schedule.filter(x=>x.join(' ').toLowerCase().includes(q))));
 o.innerHTML=h||'<section>Nothing published yet</section>'}
 const top_=document.getElementById('top');

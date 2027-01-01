@@ -7,17 +7,16 @@ function snap(){var o={};S.forEach(function(k){o[k]=DB[k]()});
  o.participants=o.participants.map(function(p){return Object.assign({},p,{photo:null})});
  o.league=localStorage.getItem('wz-league')||'[]';o.show=show();return o}
 function show(){return Object.assign({teams:1,results:1,marks:0,grades:1,schedule:0,table:1,matches:1},JSON.parse(localStorage.getItem('wz-show')||'{}'))}
-function sig(){var s=JSON.stringify(snap()),h=5381;for(var i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))|0;return 'v7:'+h+':'+s.length}
+function sig(){var s=JSON.stringify(snap()),h=5381;for(var i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))|0;return 'v8:'+h+':'+s.length}
 function pub(){var h=show(),I=DB.items(),P=DB.participants(),G=DB.groups(),o={};
- if(h.teams){var tp=calcTeamPoints();o.teams=Object.keys(tp).map(function(n){return [n,tp[n].total]})}
- if(h.results)o.items=I.filter(function(i){return i.declared}).map(function(i){var last,pos=0;
+ {var tp=calcTeamPoints();o.teams=Object.keys(tp).map(function(n){return [n,tp[n].total]})}
+ o.items=I.filter(function(i){return i.declared}).map(function(i){var last,pos=0;
   return {name:i.name,section:i.section,rows:DB.marks().filter(function(m){return m.itemId===i.id&&m.total>0}).sort(function(a,b){return b.total-a.total}).map(function(m){
    if(m.total!==last){pos++;last=m.total}
    var w=i.type==='group'?G.find(function(g){return g.groupChestNo==m.chestNo}):P.find(function(p){return p.chestNo===m.chestNo});
-   var r=IND?[pos,w?w.name:m.chestNo]:[pos,w?(w.name||w.team):m.chestNo,w?w.team:''];if(h.grades)r.push(m.grade||'');if(h.marks)r.push(m.total);return r})}});
- o.style={title:h.title||'',tagline:h.tagline||'',color:h.color||'#f0a500',anim:h.anim!==0};
-  if(h.schedule)o.schedule=I.map(function(i){return [i.name,i.section,i.stage||'',i.time||'']});
- if(!IND&&(h.table||h.matches)){var mm=function(m){return {a:m.a,b:m.b,s:m.s,t:m.t,g:m.g,r:m.r}};o.league=JSON.parse(localStorage.getItem('wz-league')||'[]').map(function(l){return {name:l.name,type:l.type,G:l.G,n:l.n,w:l.w,d:l.d,table:h.table,matches:h.matches,ms:(l.ms||[]).map(mm),ko:(l.ko||[]).map(function(x){return x.map(mm)})}})}
+   var r=IND?[pos,w?w.name:m.chestNo]:[pos,w?(w.name||w.team):m.chestNo,w?w.team:''];r.push(m.grade||'',m.total);return r})}});
+  o.schedule=I.map(function(i){return [i.name,i.section,i.stage||'',i.time||'']});
+ if(!IND){var mm=function(m){return {a:m.a,b:m.b,s:m.s,t:m.t,g:m.g,r:m.r}};o.league=JSON.parse(localStorage.getItem('wz-league')||'[]').map(function(l){return {name:l.name,type:l.type,G:l.G,n:l.n,w:l.w,d:l.d,ms:(l.ms||[]).map(mm),ko:(l.ko||[]).map(function(x){return x.map(mm)})}})}
  return o}
 function api(p,b){return fetch('/api/'+p,{method:b?'POST':'GET',headers:{authorization:'Bearer '+(C&&C.token),'x-space':IND?'ind':''},body:b&&JSON.stringify(b)}).then(function(r){return r.json().then(function(j){j.status=r.status;return j})})}
 function keep(){localStorage.setItem(K,JSON.stringify(C))}
@@ -49,10 +48,14 @@ function open_(t){var s=getSession();if(!C||!s||s.role!=='admin')return alert('S
  if(!box){box=document.createElement('div');box.id='oc';document.body.appendChild(box);box.onclick=click;box.onchange=toggle;
   var c=document.createElement('style');c.textContent='#oc{position:fixed;inset:0;z-index:100000;overflow-y:auto;background:#0d1526;color:#eef2fa;font:15px system-ui}#oc header,#oc nav,#oc main{max-width:640px;margin:auto;padding:12px 14px}#oc header{display:flex;gap:10px;align-items:center}#oc header div{flex:1}#oc small{display:block;color:#9fb0cc}#oc nav{display:flex;gap:6px;overflow-x:auto;position:sticky;top:0;background:#0d1526}#oc button,#oc select{font:600 14px system-ui;padding:11px 14px;border-radius:10px;border:1px solid #2d3d5f;background:#17233d;color:#eef2fa;margin:4px 4px 0 0}#oc .p{background:#ffc857;border-color:#ffc857;color:#14213d}#oc section{background:#121c33;border:1px solid #243353;border-radius:14px;padding:14px;margin-bottom:12px}#oc h3{margin:0 0 8px;font-size:16px}#oc input:not([type=checkbox]):not([type=color]){width:100%;box-sizing:border-box;margin-top:8px;padding:11px;border-radius:10px;border:1px solid #2d3d5f;background:#0d1526;color:#eef2fa}#oc label{display:flex;gap:10px;padding:9px 0}#oc .u{word-break:break-all;background:#0d1526;padding:10px;border-radius:9px}#oc li{margin:8px 0;line-height:1.5}';document.head.appendChild(c)}
  box.hidden=false;go(t||'Home')}
-async function go(t){tab=t;draw();if(t==='Judges'){try{var r=await api('jlist');pend.j=r.list||[];if(tab===t)draw()}catch(e){}}}
+async function go(t){tab=t;draw();if(t==='Public'){try{var q=await api('show');if(q.show)localStorage.setItem('wz-show',JSON.stringify(q.show));else await api('show',{show:show()});if(tab===t)draw()}catch(e){}}if(t==='Judges'){try{var r=await api('jlist');pend.j=r.list||[];if(tab===t)draw()}catch(e){}}}
 function draw(){var b='';
  if(tab==='Home')b=card('Sync','<p id="oc-st">'+h(status)+'</p>'+B('sync','Sync now'))+card('Public results page','<p class="u">'+pubUrl()+'</p>'+B('cp','Copy link',pubUrl(),1)+B('wa','Share on WhatsApp','Live results: '+pubUrl())+B('view','Open page'))+card('This device',B('out','Sign out'));
- if(tab==='Public'){var s=show();b=card('What visitors can see',Object.keys(NAMES).map(function(k){return '<label><input type="checkbox" data-k="'+k+'"'+(s[k]?' checked':'')+'>'+NAMES[k]+'</label>'}).join(''))+card('Public card design','<input data-s="title" placeholder="Heading (default: institution name)" value="'+h(s.title||'')+'"><input data-s="tagline" placeholder="Tagline, e.g. Arts Fest 2027" value="'+h(s.tagline||'')+'"><label>Theme colour <input type="color" data-s="color" value="'+h(s.color||'#f0a500')+'"></label><label><input type="checkbox" data-k="anim"'+(s.anim!==0?' checked':'')+'>Animations</label>'+B('view','Preview'))}
+ if(tab==='Public'){var s=show(),hide=s.hideL||[],ck=function(k,t,def){var v=s[k]===undefined?def:s[k];return '<label><input type="checkbox" data-k="'+k+'"'+(v?' checked':'')+'>'+t+'</label>'},
+  fest=function(p){return ck(p+'teams','Standings',1)+ck(p+'results','Item results',1)+ck(p+'grades','Grades',1)+ck(p+'marks','Marks',0)+ck(p+'schedule','Schedule',0)};
+  b=card('Team Competition',ck('secTeam','<b>Show this section</b>',1)+fest(''))+card('Individual Fest',ck('secInd','<b>Show this section</b>',1)+fest('i'))
+  +card('Individual League',ck('secLeague','<b>Show this section</b>',1)+ck('table','Points table',1)+ck('matches','Fixtures and scores',1)+JSON.parse(localStorage.getItem('wz-league')||'[]').map(function(l){return '<label><input type="checkbox" data-l="'+h(l.name)+'"'+(hide.indexOf(l.name)<0?' checked':'')+'>Tournament: '+h(l.name)+'</label>'}).join(''))
+  +card('Public card design','<input data-s="title" placeholder="Heading (default: institution name)" value="'+h(s.title||'')+'"><input data-s="tagline" placeholder="Tagline, e.g. Arts Fest 2027" value="'+h(s.tagline||'')+'"><label>Theme colour <input type="color" data-s="color" value="'+h(s.color||'#f0a500')+'"></label>'+ck('anim','Animations',1)+B('view','Preview'))}
  if(tab==='Teams'){var T=DB.teams();b=card('Team logins',T.map(function(t,i){return '<p><b>'+h(t.name)+'</b><br>'+(t.username&&t.password?B('ts','Share login',i):'<small>Add a username and password in the Teams section of the app</small>')+'</p>'}).join('')||'<p>Add teams in the app first</p>')}
  if(tab==='Judges'){var M=DB.marks(),nj=Math.min(3,parseInt(DB.config().maxJudges)||3),L=DB.items().filter(function(i){return !i.declared&&M.some(function(m){return m.itemId===i.id&&m.codeLetter})});
   b=L.map(function(i){var o='';for(var n=1;n<=nj;n++){var x=pend.j.find(function(y){return y.item===i.id&&y.n===n}),off=x&&JSON.parse(x.info).off;
@@ -60,7 +63,8 @@ function draw(){var b='';
    return card(h(i.name+' ('+i.section+')'),o)}).join('')||card('Judge links','<p>Save code letters for an item first (Codes tab)</p>')}
  if(tab==='Help')b=card('Before the event','<ol><li>Add sections, items and teams in the app.</li><li>Give each team a username and password.</li><li>Teams tab: share each login.</li><li>Public tab: choose what visitors see.</li></ol>')+card('Entries','<ol><li>Team managers add participants in their own team window.</li><li>Unlocked teams save directly. Lock a team in the app to stop changes.</li></ol>')+card('During the event','<ol><li>Codes tab: save code letters.</li><li>Judges tab: create one link per judge.</li><li>Judges tab: review and apply marks.</li><li>Results tab: declare. The public page updates by itself.</li></ol>')+card('Good to know','<ul><li>The app works offline and syncs when online.</li><li>Avoid two people editing at the same time.</li><li>Export a backup before and after the event. Photos are not synced.</li></ul>');
  box.innerHTML='<header><div><b>'+h(C.name||C.slug)+'</b><small>Online centre</small></div>'+B('close','Close')+'</header><nav>'+(IND?['Home','Public','Judges','Help']:['Home','Public','Teams','Judges','Help']).map(function(x){return B('tab',x,x,x===tab)}).join('')+'</nav><main>'+b+'</main>'}
-function toggle(ev){var d=ev.target.dataset;if(d.s){var p=show();p[d.s]=ev.target.value;localStorage.setItem('wz-show',JSON.stringify(p));return sync()}var k=d.k;if(!k)return;var o=show();o[k]=ev.target.checked?1:0;localStorage.setItem('wz-show',JSON.stringify(o));sync()}
+function toggle(ev){var d=ev.target.dataset,o=show();if(d.s)o[d.s]=ev.target.value;else if(d.k)o[d.k]=ev.target.checked?1:0;else if(d.l!==undefined){o.hideL=(o.hideL||[]).filter(function(x){return x!==d.l});if(!ev.target.checked)o.hideL.push(d.l)}else return;
+ localStorage.setItem('wz-show',JSON.stringify(o));api('show',{show:o}).then(function(r){if(!r.show)alert(r.error||'Not saved')}).catch(function(){alert('No internet. Setting not saved.')})}
 function done(t){sessionStorage.setItem('wz-open',t);stop=true;setTimeout(function(){location.reload()},1000)}
 async function click(ev){var el=ev.target.closest('[data-oc]');if(!el)return;var a=el.dataset.oc,v=el.dataset.v;
  if(a==='close')box.hidden=true;if(a==='tab')go(v);if(a==='sync'){await sync();say(status)}if(a==='cp')copy(v);if(a==='wa')wa(v);if(a==='view')window.open(pubUrl());
@@ -95,10 +99,12 @@ function signOut(){if(!confirm('Sign out '+(C.name||C.slug)+' from this device?'
 var css=document.createElement('style');css.textContent='.bottom-nav{grid-template-columns:none!important;grid-auto-flow:column!important;grid-auto-columns:minmax(0,1fr)!important}.bottom-nav .nav-item{min-width:0!important}';document.head.appendChild(css);
 if(C&&IND&&C.iver===undefined)C.ifresh=1;
 function enter(m){if((m==='ind')===IND){var f=document.querySelector('#lg [data-a="fest"]');return f&&f.click()}localStorage.setItem('wz-mode',m);sessionStorage.setItem('wz-go','1');location.reload()}
-function menu(){var g=document.querySelector('#lg [data-a="league"]'),f=document.querySelector('#lg [data-a="fest"]');if(!g||!f||!C||document.getElementById('lg-ind'))return;
- function mk(id,t,fn){var b=document.createElement('button');b.id=id;b.className='f';b.textContent=t;b.onclick=fn;return b}
- var team=mk('lg-team','Team Fest',function(){enter('')}),a=mk('lg-if','Individual Fest',function(){enter('ind')}),ind=mk('lg-ind','Individual Competition',function(){var on=a.style.display==='none';a.style.display=g.style.display=on?'':'none'});
- team.className='p f';g.textContent='League';a.style.display=g.style.display='none';f.style.display='none';f.before(team);g.before(ind);g.after(a);
+function cardText(b,t,d){b.innerHTML='<b>'+t+'</b><small>'+d+'</small>'}
+var lc=document.createElement('style');lc.textContent='#lg .p.wz-c small{color:#14213d!important;opacity:.85}#lg button.f,#lg button[data-a]{text-align:left}#lg .wz-c b{display:block;font-size:21px;font-weight:700}#lg .wz-c small{display:block;margin-top:5px;font-size:13px;line-height:1.45;opacity:.75;font-weight:400}#lg .wz-c{padding:16px 18px!important;text-align:left!important;height:auto!important}';document.head.appendChild(lc);
+function menu(){var g=document.querySelector('#lg [data-a="league"]'),f=document.querySelector('#lg [data-a="fest"]');if(!g||!f||!C||document.getElementById('lg-team'))return;
+ function mk(id,t,d,fn){var b=document.createElement('button');b.id=id;b.className='f wz-c';cardText(b,t,d);b.onclick=fn;return b}
+ var team=mk('lg-team','Team Competition','Teams, items, code letters, marks, results and team points',function(){enter('')}),a=mk('lg-if','Individual Fest','Categories and items where each person competes for the most points',function(){enter('ind')});
+ team.className='p f wz-c';g.classList.add('wz-c');cardText(g,'Individual League','Fixtures, scores, points table, groups and knockout');f.style.display='none';f.before(team);g.after(a);
  if(sessionStorage.getItem('wz-go')){sessionStorage.removeItem('wz-go');setTimeout(function(){f.click()},300)}}
 if(IND){
  var ic=document.createElement('style');ic.textContent='[onclick*="\'teams\'"]{display:none!important}';document.head.appendChild(ic);
@@ -108,9 +114,9 @@ if(IND){
 function entry(){menu();var nav=document.querySelector('.bottom-nav');
  if(nav&&!document.getElementById('nav-online')){var n=document.createElement('button');n.className='nav-item';n.id='nav-online';n.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="nav-label">Online</span>';n.onclick=function(){open_()};nav.appendChild(n)}
  var f=document.querySelector('#lg [data-a="fest"]');
- if(f&&!document.getElementById('lg-online')){var b=document.createElement('button');b.id='lg-online';b.className='f';b.textContent='Online & Sharing';b.onclick=function(){open_()};f.parentNode.appendChild(b)}
- if(f&&C&&!document.getElementById('lg-out')){var q=document.createElement('button');q.id='lg-out';q.className='f';q.textContent='Sign out';q.onclick=signOut;f.parentNode.appendChild(q)}}
-function brand(root){var n=C&&C.name;if(!n)return;document.title=n;var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),x;while((x=w.nextNode()))if(x.nodeValue.trim()==='Winzera')x.nodeValue=n}
+ if(f&&!document.getElementById('lg-online')){var b=document.createElement('button');b.id='lg-online';b.className='f wz-c';cardText(b,'Online & Sharing','Public link, public page settings, team and judge links');b.onclick=function(){open_()};f.parentNode.appendChild(b)}
+ if(f&&C&&!document.getElementById('lg-out')){var q=document.createElement('button');q.id='lg-out';q.className='f wz-c';cardText(q,'Sign out','Leave this institution on this device');q.onclick=signOut;f.parentNode.appendChild(q)}}
+function brand(root){var n=C&&C.name;if(!n)return;document.title=n;var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),x;while((x=w.nextNode()))if(/^(\uD83C\uDFC6 )?Winzera$/.test(x.nodeValue.trim()))x.nodeValue=x.nodeValue.replace('Winzera',n)}
 brand(document.body);relabel(document.body);entry();new MutationObserver(function(M){M.forEach(function(m){m.addedNodes.forEach(function(a){if(a.nodeType===1){brand(a);if(a.closest('#modalOverlay,#app'))relabel(a)}})});entry()}).observe(document.body,{childList:true,subtree:true});
 async function start(){if(!C)return;if(C[P_+'fresh']){try{var v=await api('ver');if(v.status!==200)return say(v.error);delete C[P_+'fresh'];
   if(v.ver&&(!(DB.participants().length||DB.items().length)||confirm('Replace the data on this device with the online data?')))return await pull();
