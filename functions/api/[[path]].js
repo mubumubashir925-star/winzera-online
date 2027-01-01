@@ -13,8 +13,13 @@ export async function onRequest({request:r,env}){
  const live=t=>t&&t.active&&(!t.until||t.until>=new Date().toISOString().slice(0,10));
  if(p==='public'){const s=u.searchParams.get('s');const t=await q('SELECT * FROM t WHERE slug=?',s).first();
   if(!live(t))return J({error:'Not found'},404);
-  const d=await q('SELECT pub FROM d WHERE slug=?',s).first();const x=await q('SELECT pub FROM d WHERE slug=?',s+'~i').first();
-  return J({name:t.name,ind:JSON.parse(x?.pub||'null'),pub:JSON.parse(d?.pub||'null')});}
+  const get=async k=>JSON.parse((await q('SELECT pub FROM d WHERE slug=?',k).first())?.pub||'null');
+  let h=(await q('SELECT v FROM m WHERE k=?','show:'+s).first())?.v;h=JSON.parse(h||(await q("SELECT json_extract(data,'$.show') v FROM d WHERE slug=?",s).first())?.v||'{}');
+  const on=(k,def=1)=>(h[k]??def)!=0,hide=h.hideL||[],team=await get(s),ind=await get(s+'~i');
+  const fest=(x,p,base)=>x&&{teams:on(p+'teams')?x.teams:[],items:on(p+'results')?(x.items||[]).map(i=>({...i,rows:i.rows.map(r=>[...r.slice(0,base),...(on(p+'grades')?[r[base]??'']:[]),...(on(p+'marks',0)?[r[base+1]??'']:[])])})):[],
+   schedule:on(p+'schedule',0)?x.schedule:[],cols:[...(on(p+'grades')?['Grade']:[]),...(on(p+'marks',0)?['Marks']:[])]};
+  const league=on('secLeague')?(team?.league||[]).filter(l=>!hide.includes(l.name)).map(l=>({...l,table:on('table'),matches:on('matches')})):[];
+  return J({name:t.name,ind:on('secInd')?fest(ind,'i',2):null,pub:{...(on('secTeam')?fest(team,'',3):{}),league,style:{title:h.title||'',tagline:h.tagline||'',color:h.color||'#f0a500',anim:h.anim!==0}}});}
  if(p==='judge'){const x=await q('SELECT * FROM j WHERE k=?',u.searchParams.get('k')).first();
   if(!x||!live(await q('SELECT * FROM t WHERE slug=?',x.slug).first()))return J({error:'Link invalid or closed'},404);
   if(x.scores)return J({error:'Marks already submitted'},409);
@@ -71,6 +76,7 @@ export async function onRequest({request:r,env}){
  if(p==='jtoggle'){await q("UPDATE j SET info=json_set(info,'$.off',json(CASE WHEN json_extract(info,'$.off') THEN 'false' ELSE 'true' END)) WHERE k=? AND slug=?",b.k,t.slug).run();return J({ok:1});}
  if(p==='jlist')return J({list:(await q('SELECT k,item,n,scores,info FROM j WHERE slug=?',t.slug).all()).results});
  if(p==='jdone'){await q('DELETE FROM j WHERE k=? AND slug=?',b.k,t.slug).run();return J({ok:1});}
+ if(p==='show'){const k='show:'+t.slug;if(b.show)await q('INSERT OR REPLACE INTO m VALUES(?,?)',k,JSON.stringify(b.show).slice(0,5000)).run();return J({show:JSON.parse((await q('SELECT v FROM m WHERE k=?',k).first())?.v||'null')});}
  if(p==='ver')return J({ver,name:t.name});
  if(p==='rlist')return J({list:(await q('SELECT team,entries FROM r WHERE slug=?',t.slug).all()).results});
  if(p==='rdone'){await q('DELETE FROM r WHERE slug=? AND team=?',t.slug,b.team).run();return J({ok:1});}
