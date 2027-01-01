@@ -138,7 +138,10 @@ function draw(){
   var h='';
   if(view==='start') h='<div class="hero"><h1>🏆 Winzera</h1><small>Choose how to continue</small></div>'+btn('fest','Fest Manager','p f')+btn('league','Individual League','f');
   if(view==='home') h='<header><h1>Individual League</h1>'+btn('exit','Exit')+'</header>'+btn('new','+ New Tournament','p f')
-    +(D.map(function(t,i){return btn('open',esc(t.name)+'<br><small>'+({league:'League',ko:'Knockout',groups:'Groups + Knockout'})[t.type]+' · '+t.n.length+' players</small>','c',i);}).join('')||'<p><small>No tournaments yet.</small></p>')
+    +(D.map(function(t,i){var on=!t.hidden;return '<div style="margin-bottom:14px">'+btn('open',esc(t.name)+'<br><small>'+({league:'League',ko:'Knockout',groups:'Groups + Knockout'})[t.type]+' · '+t.n.length+' players</small>','c',i)
+      +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px">'
+      +'<button data-a="vis" data-v="'+i+'" role="switch" aria-checked="'+on+'" style="display:flex;align-items:center;gap:8px;background:none;border:0;color:inherit;font:inherit;padding:8px 2px"><span style="width:42px;height:24px;border-radius:20px;position:relative;background:'+(on?'#22c55e':'#475569')+'"><span style="position:absolute;top:3px;left:'+(on?'21px':'3px')+';width:18px;height:18px;border-radius:50%;background:#fff"></span></span>'+(on?'Shown on public page':'Hidden from public')+'</button>'
+      +'<button data-a="remove" data-v="'+i+'" style="background:none;border:1px solid #ef4444;color:#ef4444;border-radius:10px;font:inherit;padding:8px 14px">Delete</button></div></div>';}).join('')||'<p><small>No tournaments yet.</small></p>')
     +'<nav>'+btn('backup','Backup')+btn('restore','Restore')+'</nav><input type="file" id="lfile" accept=".json" hidden>';
   if(view==='new') h='<header>'+btn('home','←')+'<h1>New Tournament</h1></header><input class="f" id="lname" placeholder="Tournament name">'
     +'<label>Format</label><select class="f" id="lt"><option value="league">League</option><option value="ko">Knockout</option><option value="groups">Groups + Knockout</option></select>'
@@ -247,6 +250,8 @@ function act(a,v){
   else if(a==='exit'||a==='switch'){space('');view='start';if(!el.isConnected)document.body.appendChild(el);}
   else if(a==='new'||a==='home') view=a;
   else if(a==='create') return create();
+  else if(a==='vis'){D[+v].hidden=!D[+v].hidden; save();}
+  else if(a==='remove'){if(!confirm('Delete "'+D[+v].name+'"? This cannot be undone.')) return; D.splice(+v,1); save();}
   else if(a==='open'){cur=+v;view='t';tab='m';}
   else if(a==='tab') tab=v;
   else if(a==='score') return score(v);
