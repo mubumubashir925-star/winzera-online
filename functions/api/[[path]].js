@@ -13,7 +13,8 @@ export async function onRequest({request:r,env}){
  const live=t=>t&&t.active&&(!t.until||t.until>=new Date().toISOString().slice(0,10));
  if(p==='public'){const s=u.searchParams.get('s');const t=await q('SELECT * FROM t WHERE slug=?',s).first();
   if(!live(t))return J({error:'Not found'},404);
-  const d=await q('SELECT pub FROM d WHERE slug=?',s).first();return J({name:t.name,pub:JSON.parse(d?.pub||'null')});}
+  const d=await q('SELECT pub FROM d WHERE slug=?',s).first();const x=await q('SELECT pub FROM d WHERE slug=?',s+'~i').first();
+  return J({name:t.name,ind:JSON.parse(x?.pub||'null'),pub:JSON.parse(d?.pub||'null')});}
  if(p==='judge'){const x=await q('SELECT * FROM j WHERE k=?',u.searchParams.get('k')).first();
   if(!x||!live(await q('SELECT * FROM t WHERE slug=?',x.slug).first()))return J({error:'Link invalid or closed'},404);
   if(x.scores)return J({error:'Marks already submitted'},409);
@@ -56,6 +57,7 @@ export async function onRequest({request:r,env}){
    if(!t&&!(b.password?.length>=8))return J({error:'Password 8+ characters'},400);
    const salt=b.password?rnd():t.salt,h=b.password?await hash(b.password,salt):t.hash;
    await q('INSERT OR REPLACE INTO t VALUES(?,?,?,?,?,?,?)',b.slug,b.name||t?.name||b.slug,salt,h,b.active?1:0,b.until||'',b.password?null:t.token).run();}
+  if(b.action==='delete')await q('DELETE FROM d WHERE slug=?',b.slug+'~i').run();
   if(b.action==='delete')await D.batch(['t','d','j','r'].map(n=>q('DELETE FROM '+n+' WHERE slug=?',b.slug)));
   return J({list:(await q("SELECT t.slug,name,active,until,COALESCE(json_array_length(d.data,'$.participants'),0) n FROM t LEFT JOIN d ON d.slug=t.slug ORDER BY name").all()).results});}
  if(p==='login'){const t=await q('SELECT * FROM t WHERE slug=?',b.slug||'').first();
@@ -63,7 +65,7 @@ export async function onRequest({request:r,env}){
   const token=t.token||rnd();await q('UPDATE t SET token=? WHERE slug=?',token,t.slug).run();return J({token,name:t.name});}
  const t=tok&&await q('SELECT * FROM t WHERE token=?',tok).first();
  if(!live(t))return J({error:'Login again'},401);
- const d=await q('SELECT data,ver FROM d WHERE slug=?',t.slug).first(),ver=d?.ver||0;
+ const sk=t.slug+(r.headers.get('x-space')==='ind'?'~i':''),d=await q('SELECT data,ver FROM d WHERE slug=?',sk).first(),ver=d?.ver||0;
  if(p==='jlink'){const x=await q('SELECT k,info FROM j WHERE slug=? AND item=? AND n=?',t.slug,b.item,b.n).first(),k=x?.k||rnd(),info=JSON.stringify({...b.info,off:x?JSON.parse(x.info).off:false});
   await q('INSERT OR REPLACE INTO j VALUES(?,?,?,?,?,(SELECT scores FROM j WHERE k=?))',k,t.slug,b.item,b.n,info,k).run();return J({k});}
  if(p==='jtoggle'){await q("UPDATE j SET info=json_set(info,'$.off',json(CASE WHEN json_extract(info,'$.off') THEN 'false' ELSE 'true' END)) WHERE k=? AND slug=?",b.k,t.slug).run();return J({ok:1});}
@@ -76,7 +78,7 @@ export async function onRequest({request:r,env}){
  if(p==='push'){const data=JSON.stringify(b.data),pub=JSON.stringify(b.pub);
   if(data.length+pub.length>900000)return J({error:'Data too large'},413);
   if(b.ver!==ver)return J({error:'conflict',ver},409);
-  const x=await q('INSERT INTO d VALUES(?,?,?,1) ON CONFLICT(slug) DO UPDATE SET data=excluded.data,pub=excluded.pub,ver=ver+1 WHERE ver=?',t.slug,data,pub,ver).run();
+  const x=await q('INSERT INTO d VALUES(?,?,?,1) ON CONFLICT(slug) DO UPDATE SET data=excluded.data,pub=excluded.pub,ver=ver+1 WHERE ver=?',sk,data,pub,ver).run();
   return x.meta.changes?J({ver:ver+1}):J({error:'conflict'},409);}
  return J({error:'Not found'},404);
 }
