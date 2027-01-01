@@ -5,9 +5,9 @@ var S=['config','teams','sections','items','participants','marks','groups','bonu
 function cap(s){return s[0].toUpperCase()+s.slice(1)}
 function snap(){var o={};S.forEach(function(k){o[k]=DB[k]()});
  o.participants=o.participants.map(function(p){return Object.assign({},p,{photo:null})});
- o.league=localStorage.getItem('wz-league')||'[]';o.show=show();return o}
-function show(){return Object.assign({teams:1,results:1,marks:0,grades:1,schedule:0,table:1,matches:1},JSON.parse(localStorage.getItem('wz-show')||'{}'))}
-function sig(){var s=JSON.stringify(snap()),h=5381;for(var i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))|0;return 'v5:'+h+':'+s.length}
+ o.league=localStorage.getItem('wz-league')||'[]';o.show=show();o.ifest=localStorage.getItem('wz-ifest')||'[]';return o}
+function show(){return Object.assign({teams:1,results:1,marks:0,grades:1,schedule:0,table:1,matches:1,ifest:1},JSON.parse(localStorage.getItem('wz-show')||'{}'))}
+function sig(){var s=JSON.stringify(snap()),h=5381;for(var i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))|0;return 'v6:'+h+':'+s.length}
 function pub(){var h=show(),I=DB.items(),P=DB.participants(),G=DB.groups(),o={};
  if(h.teams){var tp=calcTeamPoints();o.teams=Object.keys(tp).map(function(n){return [n,tp[n].total]})}
  if(h.results)o.items=I.filter(function(i){return i.declared}).map(function(i){var last,pos=0;
@@ -16,6 +16,7 @@ function pub(){var h=show(),I=DB.items(),P=DB.participants(),G=DB.groups(),o={};
    var w=i.type==='group'?G.find(function(g){return g.groupChestNo==m.chestNo}):P.find(function(p){return p.chestNo===m.chestNo});
    var r=[pos,w?(w.name||w.team):m.chestNo,w?w.team:''];if(h.grades)r.push(m.grade||'');if(h.marks)r.push(m.total);return r})}});
  o.style={title:h.title||'',tagline:h.tagline||'',color:h.color||'#f0a500',anim:h.anim!==0};
+ if(h.ifest&&window.wzFestPub)o.ifest=wzFestPub(h);
  if(h.schedule)o.schedule=I.map(function(i){return [i.name,i.section,i.stage||'',i.time||'']});
  if(h.table||h.matches){var mm=function(m){return {a:m.a,b:m.b,s:m.s,t:m.t,g:m.g,r:m.r}};o.league=JSON.parse(localStorage.getItem('wz-league')||'[]').map(function(l){return {name:l.name,type:l.type,G:l.G,n:l.n,w:l.w,d:l.d,table:h.table,matches:h.matches,ms:(l.ms||[]).map(mm),ko:(l.ko||[]).map(function(x){return x.map(mm)})}})}
  return o}
@@ -25,7 +26,7 @@ var status='Connecting...';function say(t){status=t;var x=document.getElementByI
 async function pull(){var j=await api('pull');if(!j.data)return;
  var photos={};DB.participants().forEach(function(p){photos[p.chestNo]=p.photo});
  j.data.participants.forEach(function(p){p.photo=photos[p.chestNo]||null});
- S.forEach(function(k){DB['save'+cap(k)](j.data[k])});if(j.data.show)localStorage.setItem('wz-show',JSON.stringify(j.data.show));localStorage.setItem('wz-league',j.data.league);
+ S.forEach(function(k){DB['save'+cap(k)](j.data[k])});if(j.data.ifest)localStorage.setItem('wz-ifest',j.data.ifest);if(j.data.show)localStorage.setItem('wz-show',JSON.stringify(j.data.show));localStorage.setItem('wz-league',j.data.league);
  C.ver=j.ver;C.sig=sig();keep();stop=true;setTimeout(function(){location.reload()},1000)}
 async function sync(){if(!C||busy||stop||!navigator.onLine)return;busy=true;try{
  var v=await api('ver');if(v.status!==200){say(v.error);return}
@@ -38,7 +39,7 @@ async function sync(){if(!C||busy||stop||!navigator.onLine)return;busy=true;try{
  if(dirty){var s=sig(),r=await api('push',{ver:C.ver,data:snap(),pub:pub()});if(r.status!==200){say(r.error);return}C.ver=r.ver;C.sig=s;keep()}
  say('All changes synced')}catch(e){say('Offline. Will sync when online')}finally{busy=false}}
 var box,tab='Home',pend={t:[],j:[]},link='';
-var NAMES={teams:'Fest: Team standings',results:'Fest: Declared results',grades:'Fest: Grades',marks:'Fest: Marks',schedule:'Fest: Programme schedule',table:'League: Points table',matches:'League: Fixtures and scores'};
+var NAMES={ifest:'Individual Fest',teams:'Fest: Team standings',results:'Fest: Declared results',grades:'Fest: Grades',marks:'Fest: Marks',schedule:'Fest: Programme schedule',table:'League: Points table',matches:'League: Fixtures and scores'};
 function h(x){return String(x).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
 function B(a,t,v,p){return '<button data-oc="'+a+'" data-v="'+h(v==null?'':v)+'"'+(p?' class="p"':'')+'>'+t+'</button>'}
 function card(t,b){return '<section><h3>'+t+'</h3>'+b+'</section>'}
@@ -93,7 +94,12 @@ var LABEL={'Sign Out?':'Exit to main menu?','Sign Out':'Exit','Logout':'Exit'};
 function relabel(root){var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),x;while((x=w.nextNode())){var k=x.nodeValue.trim();if(LABEL.hasOwnProperty(k))x.nodeValue=x.nodeValue.replace(k,LABEL[k])}}
 function signOut(){if(!confirm('Sign out '+(C.name||C.slug)+' from this device?'))return;[K,'wz_session','wz-space'].forEach(function(k){localStorage.removeItem(k)});location.replace('/')}
 var css=document.createElement('style');css.textContent='.bottom-nav{grid-template-columns:none!important;grid-auto-flow:column!important;grid-auto-columns:minmax(0,1fr)!important}.bottom-nav .nav-item{min-width:0!important}';document.head.appendChild(css);
-function entry(){var nav=document.querySelector('.bottom-nav');
+function menu(){var g=document.querySelector('#lg [data-a="league"]'),f=document.querySelector('#lg [data-a="fest"]');if(!g||!f||!C||document.getElementById('lg-ind'))return;
+ f.textContent='Team Fest';g.textContent='League';g.style.display='none';
+ function mk(id,t,fn){var b=document.createElement('button');b.id=id;b.className='f';b.textContent=t;b.onclick=fn;return b}
+ var a=mk('lg-if','Individual Fest',function(){wzFest()}),ind=mk('lg-ind','Individual Competition',function(){var on=a.style.display==='none';a.style.display=g.style.display=on?'':'none'});
+ a.style.display='none';g.before(ind);g.after(a)}
+function entry(){menu();var nav=document.querySelector('.bottom-nav');
  if(nav&&!document.getElementById('nav-online')){var n=document.createElement('button');n.className='nav-item';n.id='nav-online';n.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="nav-label">Online</span>';n.onclick=function(){open_()};nav.appendChild(n)}
  var f=document.querySelector('#lg [data-a="fest"]');
  if(f&&!document.getElementById('lg-online')){var b=document.createElement('button');b.id='lg-online';b.className='f';b.textContent='Online & Sharing';b.onclick=function(){open_()};f.parentNode.appendChild(b)}
@@ -105,7 +111,7 @@ async function start(){if(!C)return;if(C.fresh){try{var v=await api('ver');if(v.
   C.ver=v.ver;keep()}catch(e){return say('Offline. Will sync when online')}}sync()}
 var own=window.doAdminLogin;window.doAdminLogin=function(){var u=v('li-admin-user').trim();if(!C||u.toLowerCase()!==C.slug)return own();
  fetch('/api/login',{method:'POST',body:JSON.stringify({slug:C.slug,password:v('li-admin-pass')})}).then(function(r){return r.json()}).then(function(j){if(!j.token)return own();setSession({role:'admin',since:Date.now()});_enterApp()}).catch(own)};
-if(sessionStorage.getItem('wz-open'))setTimeout(function(){var t=sessionStorage.getItem('wz-open');sessionStorage.removeItem('wz-open');open_(t)},1500);var soon;function poke(){clearTimeout(soon);soon=setTimeout(tick,800)}
+if(sessionStorage.getItem('wz-open'))setTimeout(function(){var t=sessionStorage.getItem('wz-open');sessionStorage.removeItem('wz-open');open_(t)},1500);window.wzApi=api;window.wzPoke=function(){poke()};var soon;function poke(){clearTimeout(soon);soon=setTimeout(tick,800)}
 function tick(){if(C&&!document.hidden){if(C.fresh)start();else sync()}}
 S.forEach(function(k){var n='save'+cap(k),f=DB[n];DB[n]=function(x){f.apply(DB,arguments);poke()}});
 var t0=Date.now(),boot=setInterval(function(){var app=document.getElementById('app');if((app&&app.style.display==='flex')||Date.now()-t0>6000){clearInterval(boot);setTimeout(tick,500);setInterval(tick,8000)}},200);
