@@ -1,45 +1,44 @@
 (function(){
 if(localStorage.getItem('wz-team')||/[?&]team=/.test(location.search))return;
-var K='wz-cloud',C=JSON.parse(localStorage.getItem(K)||'null'),busy=false,stop=false;
+var IND=localStorage.getItem('wz-mode')==='ind',P_=IND?'i':'',K='wz-cloud',C=JSON.parse(localStorage.getItem(K)||'null'),busy=false,stop=false;
 var S=['config','teams','sections','items','participants','marks','groups','bonuses'];
 function cap(s){return s[0].toUpperCase()+s.slice(1)}
 function snap(){var o={};S.forEach(function(k){o[k]=DB[k]()});
  o.participants=o.participants.map(function(p){return Object.assign({},p,{photo:null})});
- o.league=localStorage.getItem('wz-league')||'[]';o.show=show();o.ifest=localStorage.getItem('wz-ifest')||'[]';return o}
-function show(){return Object.assign({teams:1,results:1,marks:0,grades:1,schedule:0,table:1,matches:1,ifest:1},JSON.parse(localStorage.getItem('wz-show')||'{}'))}
-function sig(){var s=JSON.stringify(snap()),h=5381;for(var i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))|0;return 'v6:'+h+':'+s.length}
+ o.league=localStorage.getItem('wz-league')||'[]';o.show=show();return o}
+function show(){return Object.assign({teams:1,results:1,marks:0,grades:1,schedule:0,table:1,matches:1},JSON.parse(localStorage.getItem('wz-show')||'{}'))}
+function sig(){var s=JSON.stringify(snap()),h=5381;for(var i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))|0;return 'v7:'+h+':'+s.length}
 function pub(){var h=show(),I=DB.items(),P=DB.participants(),G=DB.groups(),o={};
  if(h.teams){var tp=calcTeamPoints();o.teams=Object.keys(tp).map(function(n){return [n,tp[n].total]})}
  if(h.results)o.items=I.filter(function(i){return i.declared}).map(function(i){var last,pos=0;
   return {name:i.name,section:i.section,rows:DB.marks().filter(function(m){return m.itemId===i.id&&m.total>0}).sort(function(a,b){return b.total-a.total}).map(function(m){
    if(m.total!==last){pos++;last=m.total}
    var w=i.type==='group'?G.find(function(g){return g.groupChestNo==m.chestNo}):P.find(function(p){return p.chestNo===m.chestNo});
-   var r=[pos,w?(w.name||w.team):m.chestNo,w?w.team:''];if(h.grades)r.push(m.grade||'');if(h.marks)r.push(m.total);return r})}});
+   var r=IND?[pos,w?w.name:m.chestNo]:[pos,w?(w.name||w.team):m.chestNo,w?w.team:''];if(h.grades)r.push(m.grade||'');if(h.marks)r.push(m.total);return r})}});
  o.style={title:h.title||'',tagline:h.tagline||'',color:h.color||'#f0a500',anim:h.anim!==0};
- if(h.ifest&&window.wzFestPub)o.ifest=wzFestPub(h);
- if(h.schedule)o.schedule=I.map(function(i){return [i.name,i.section,i.stage||'',i.time||'']});
- if(h.table||h.matches){var mm=function(m){return {a:m.a,b:m.b,s:m.s,t:m.t,g:m.g,r:m.r}};o.league=JSON.parse(localStorage.getItem('wz-league')||'[]').map(function(l){return {name:l.name,type:l.type,G:l.G,n:l.n,w:l.w,d:l.d,table:h.table,matches:h.matches,ms:(l.ms||[]).map(mm),ko:(l.ko||[]).map(function(x){return x.map(mm)})}})}
+  if(h.schedule)o.schedule=I.map(function(i){return [i.name,i.section,i.stage||'',i.time||'']});
+ if(!IND&&(h.table||h.matches)){var mm=function(m){return {a:m.a,b:m.b,s:m.s,t:m.t,g:m.g,r:m.r}};o.league=JSON.parse(localStorage.getItem('wz-league')||'[]').map(function(l){return {name:l.name,type:l.type,G:l.G,n:l.n,w:l.w,d:l.d,table:h.table,matches:h.matches,ms:(l.ms||[]).map(mm),ko:(l.ko||[]).map(function(x){return x.map(mm)})}})}
  return o}
-function api(p,b){return fetch('/api/'+p,{method:b?'POST':'GET',headers:{authorization:'Bearer '+(C&&C.token)},body:b&&JSON.stringify(b)}).then(function(r){return r.json().then(function(j){j.status=r.status;return j})})}
+function api(p,b){return fetch('/api/'+p,{method:b?'POST':'GET',headers:{authorization:'Bearer '+(C&&C.token),'x-space':IND?'ind':''},body:b&&JSON.stringify(b)}).then(function(r){return r.json().then(function(j){j.status=r.status;return j})})}
 function keep(){localStorage.setItem(K,JSON.stringify(C))}
 var status='Connecting...';function say(t){status=t;var x=document.getElementById('oc-st');if(x)x.textContent=t}
 async function pull(){var j=await api('pull');if(!j.data)return;
  var photos={};DB.participants().forEach(function(p){photos[p.chestNo]=p.photo});
  j.data.participants.forEach(function(p){p.photo=photos[p.chestNo]||null});
- S.forEach(function(k){DB['save'+cap(k)](j.data[k])});if(j.data.ifest)localStorage.setItem('wz-ifest',j.data.ifest);if(j.data.show)localStorage.setItem('wz-show',JSON.stringify(j.data.show));localStorage.setItem('wz-league',j.data.league);
- C.ver=j.ver;C.sig=sig();keep();stop=true;setTimeout(function(){location.reload()},1000)}
+ S.forEach(function(k){DB['save'+cap(k)](j.data[k])});if(!IND&&j.data.show)localStorage.setItem('wz-show',JSON.stringify(j.data.show));if(!IND)localStorage.setItem('wz-league',j.data.league);
+ C[P_+'ver']=j.ver;C[P_+'sig']=sig();keep();stop=true;setTimeout(function(){location.reload()},1000)}
 async function sync(){if(!C||busy||stop||!navigator.onLine)return;busy=true;try{
  var v=await api('ver');if(v.status!==200){say(v.error);return}
  if(v.name!==C.name){C.name=v.name;keep();brand(document.body)}
- var dirty=sig()!==C.sig;
- if(v.ver!==C.ver){
-  var m=document.getElementById('modalOverlay'),el=document.activeElement;if(!C.fresh&&((m&&!m.classList.contains('hidden'))||(el&&/INPUT|TEXTAREA|SELECT/.test(el.tagName)&&el.type!=='checkbox')))return;
+ var dirty=sig()!==C[P_+'sig'];
+ if(v.ver!==C[P_+'ver']){
+  var m=document.getElementById('modalOverlay'),el=document.activeElement;if(!C[P_+'fresh']&&((m&&!m.classList.contains('hidden'))||(el&&/INPUT|TEXTAREA|SELECT/.test(el.tagName)&&el.type!=='checkbox')))return;
   if(!dirty||confirm('Newer data is available online. OK = download it (changes on this device are lost). Cancel = upload this device\'s data.'))return await pull();
-  C.ver=v.ver}
- if(dirty){var s=sig(),r=await api('push',{ver:C.ver,data:snap(),pub:pub()});if(r.status!==200){say(r.error);return}C.ver=r.ver;C.sig=s;keep()}
+  C[P_+'ver']=v.ver}
+ if(dirty){var s=sig(),r=await api('push',{ver:C[P_+'ver'],data:snap(),pub:pub()});if(r.status!==200){say(r.error);return}C[P_+'ver']=r.ver;C[P_+'sig']=s;keep()}
  say('All changes synced')}catch(e){say('Offline. Will sync when online')}finally{busy=false}}
 var box,tab='Home',pend={t:[],j:[]},link='';
-var NAMES={ifest:'Individual Fest',teams:'Fest: Team standings',results:'Fest: Declared results',grades:'Fest: Grades',marks:'Fest: Marks',schedule:'Fest: Programme schedule',table:'League: Points table',matches:'League: Fixtures and scores'};
+var NAMES={teams:'Fest: Team standings',results:'Fest: Declared results',grades:'Fest: Grades',marks:'Fest: Marks',schedule:'Fest: Programme schedule',table:'League: Points table',matches:'League: Fixtures and scores'};
 function h(x){return String(x).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
 function B(a,t,v,p){return '<button data-oc="'+a+'" data-v="'+h(v==null?'':v)+'"'+(p?' class="p"':'')+'>'+t+'</button>'}
 function card(t,b){return '<section><h3>'+t+'</h3>'+b+'</section>'}
@@ -60,7 +59,7 @@ function draw(){var b='';
    o+='<p>Judge '+n+(x&&x.scores?' (marks received) '+B('am','Review and apply',x.k,1):' '+B('mk','Copy link',i.id+':'+n,1)+(x?B('tg',off?'Disabled - Enable':'Enabled - Disable',x.k):''))+'</p>'}
    return card(h(i.name+' ('+i.section+')'),o)}).join('')||card('Judge links','<p>Save code letters for an item first (Codes tab)</p>')}
  if(tab==='Help')b=card('Before the event','<ol><li>Add sections, items and teams in the app.</li><li>Give each team a username and password.</li><li>Teams tab: share each login.</li><li>Public tab: choose what visitors see.</li></ol>')+card('Entries','<ol><li>Team managers add participants in their own team window.</li><li>Unlocked teams save directly. Lock a team in the app to stop changes.</li></ol>')+card('During the event','<ol><li>Codes tab: save code letters.</li><li>Judges tab: create one link per judge.</li><li>Judges tab: review and apply marks.</li><li>Results tab: declare. The public page updates by itself.</li></ol>')+card('Good to know','<ul><li>The app works offline and syncs when online.</li><li>Avoid two people editing at the same time.</li><li>Export a backup before and after the event. Photos are not synced.</li></ul>');
- box.innerHTML='<header><div><b>'+h(C.name||C.slug)+'</b><small>Online centre</small></div>'+B('close','Close')+'</header><nav>'+['Home','Public','Teams','Judges','Help'].map(function(x){return B('tab',x,x,x===tab)}).join('')+'</nav><main>'+b+'</main>'}
+ box.innerHTML='<header><div><b>'+h(C.name||C.slug)+'</b><small>Online centre</small></div>'+B('close','Close')+'</header><nav>'+(IND?['Home','Public','Judges','Help']:['Home','Public','Teams','Judges','Help']).map(function(x){return B('tab',x,x,x===tab)}).join('')+'</nav><main>'+b+'</main>'}
 function toggle(ev){var d=ev.target.dataset;if(d.s){var p=show();p[d.s]=ev.target.value;localStorage.setItem('wz-show',JSON.stringify(p));return sync()}var k=d.k;if(!k)return;var o=show();o[k]=ev.target.checked?1:0;localStorage.setItem('wz-show',JSON.stringify(o));sync()}
 function done(t){sessionStorage.setItem('wz-open',t);stop=true;setTimeout(function(){location.reload()},1000)}
 async function click(ev){var el=ev.target.closest('[data-oc]');if(!el)return;var a=el.dataset.oc,v=el.dataset.v;
@@ -94,11 +93,18 @@ var LABEL={'Sign Out?':'Exit to main menu?','Sign Out':'Exit','Logout':'Exit'};
 function relabel(root){var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),x;while((x=w.nextNode())){var k=x.nodeValue.trim();if(LABEL.hasOwnProperty(k))x.nodeValue=x.nodeValue.replace(k,LABEL[k])}}
 function signOut(){if(!confirm('Sign out '+(C.name||C.slug)+' from this device?'))return;[K,'wz_session','wz-space'].forEach(function(k){localStorage.removeItem(k)});location.replace('/')}
 var css=document.createElement('style');css.textContent='.bottom-nav{grid-template-columns:none!important;grid-auto-flow:column!important;grid-auto-columns:minmax(0,1fr)!important}.bottom-nav .nav-item{min-width:0!important}';document.head.appendChild(css);
+if(C&&IND&&C.iver===undefined)C.ifresh=1;
+function enter(m){if((m==='ind')===IND){var f=document.querySelector('#lg [data-a="fest"]');return f&&f.click()}localStorage.setItem('wz-mode',m);sessionStorage.setItem('wz-go','1');location.reload()}
 function menu(){var g=document.querySelector('#lg [data-a="league"]'),f=document.querySelector('#lg [data-a="fest"]');if(!g||!f||!C||document.getElementById('lg-ind'))return;
- f.textContent='Team Fest';g.textContent='League';g.style.display='none';
  function mk(id,t,fn){var b=document.createElement('button');b.id=id;b.className='f';b.textContent=t;b.onclick=fn;return b}
- var a=mk('lg-if','Individual Fest',function(){wzFest()}),ind=mk('lg-ind','Individual Competition',function(){var on=a.style.display==='none';a.style.display=g.style.display=on?'':'none'});
- a.style.display='none';g.before(ind);g.after(a)}
+ var team=mk('lg-team','Team Fest',function(){enter('')}),a=mk('lg-if','Individual Fest',function(){enter('ind')}),ind=mk('lg-ind','Individual Competition',function(){var on=a.style.display==='none';a.style.display=g.style.display=on?'':'none'});
+ team.className='p f';g.textContent='League';a.style.display=g.style.display='none';f.style.display='none';f.before(team);g.before(ind);g.after(a);
+ if(sessionStorage.getItem('wz-go')){sessionStorage.removeItem('wz-go');setTimeout(function(){f.click()},300)}}
+if(IND){
+ var ic=document.createElement('style');ic.textContent='[onclick*="\'teams\'"]{display:none!important}';document.head.appendChild(ic);
+ var sp=DB.saveParticipants;DB.saveParticipants=function(list){var used={};list.forEach(function(p){var n=p.name;if(used[n])n=p.name+' ('+p.chestNo+')';used[n]=1;p.team=n});sp.call(DB,list);DB.saveTeams(list.map(function(p){return {id:p.id,name:p.team}}))};
+ new MutationObserver(function(){var t=document.getElementById('np-team');if(!t)return;if(!t.value)t.value='Individual';var w=t.closest('.form-group')||t.parentNode;if(w.style.display!=='none')w.style.display='none'}).observe(document.body,{childList:true,subtree:true});
+ Object.assign(LABEL,{'Team Standings':'Standings','Team Points':'Points','Teams':'Participants','Team':'Name','Winning Team':'Winner'})}
 function entry(){menu();var nav=document.querySelector('.bottom-nav');
  if(nav&&!document.getElementById('nav-online')){var n=document.createElement('button');n.className='nav-item';n.id='nav-online';n.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="nav-label">Online</span>';n.onclick=function(){open_()};nav.appendChild(n)}
  var f=document.querySelector('#lg [data-a="fest"]');
@@ -106,13 +112,13 @@ function entry(){menu();var nav=document.querySelector('.bottom-nav');
  if(f&&C&&!document.getElementById('lg-out')){var q=document.createElement('button');q.id='lg-out';q.className='f';q.textContent='Sign out';q.onclick=signOut;f.parentNode.appendChild(q)}}
 function brand(root){var n=C&&C.name;if(!n)return;document.title=n;var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),x;while((x=w.nextNode()))if(x.nodeValue.trim()==='Winzera')x.nodeValue=n}
 brand(document.body);relabel(document.body);entry();new MutationObserver(function(M){M.forEach(function(m){m.addedNodes.forEach(function(a){if(a.nodeType===1){brand(a);if(a.closest('#modalOverlay,#app'))relabel(a)}})});entry()}).observe(document.body,{childList:true,subtree:true});
-async function start(){if(!C)return;if(C.fresh){try{var v=await api('ver');if(v.status!==200)return say(v.error);delete C.fresh;
+async function start(){if(!C)return;if(C[P_+'fresh']){try{var v=await api('ver');if(v.status!==200)return say(v.error);delete C[P_+'fresh'];
   if(v.ver&&(!(DB.participants().length||DB.items().length)||confirm('Replace the data on this device with the online data?')))return await pull();
-  C.ver=v.ver;keep()}catch(e){return say('Offline. Will sync when online')}}sync()}
+  C[P_+'ver']=v.ver;keep()}catch(e){return say('Offline. Will sync when online')}}sync()}
 var own=window.doAdminLogin;window.doAdminLogin=function(){var u=v('li-admin-user').trim();if(!C||u.toLowerCase()!==C.slug)return own();
  fetch('/api/login',{method:'POST',body:JSON.stringify({slug:C.slug,password:v('li-admin-pass')})}).then(function(r){return r.json()}).then(function(j){if(!j.token)return own();setSession({role:'admin',since:Date.now()});_enterApp()}).catch(own)};
 if(sessionStorage.getItem('wz-open'))setTimeout(function(){var t=sessionStorage.getItem('wz-open');sessionStorage.removeItem('wz-open');open_(t)},1500);window.wzApi=api;window.wzPoke=function(){poke()};var soon;function poke(){clearTimeout(soon);soon=setTimeout(tick,800)}
-function tick(){if(C&&!document.hidden){if(C.fresh)start();else sync()}}
+function tick(){if(C&&!document.hidden){if(C[P_+'fresh'])start();else sync()}}
 S.forEach(function(k){var n='save'+cap(k),f=DB[n];DB[n]=function(x){f.apply(DB,arguments);poke()}});
 var t0=Date.now(),boot=setInterval(function(){var app=document.getElementById('app');if((app&&app.style.display==='flex')||Date.now()-t0>6000){clearInterval(boot);setTimeout(tick,500);setInterval(tick,8000)}},200);
 ['focus','online'].forEach(function(e){addEventListener(e,poke)});document.addEventListener('visibilitychange',poke);

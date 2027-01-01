@@ -1,6 +1,8 @@
 (function(){
 var L=localStorage,i=new URLSearchParams(location.search).get('i'),C=JSON.parse(L.getItem('wz-cloud')||'null');
-if(L.getItem('wz-wipe')){indexedDB.deleteDatabase('WinzeraDB');Object.keys(L).forEach(function(k){if(/^sav_|^wz-(league|show)$/.test(k))L.removeItem(k)});L.removeItem('wz-wipe')}
+if(L.getItem('wz-wipe')){indexedDB.deleteDatabase('WinzeraDB');indexedDB.deleteDatabase('WinzeraDB_ind');L.removeItem('wz-mode');Object.keys(L).forEach(function(k){if(/^sav_|^wz-(league|show)$/.test(k))L.removeItem(k)});L.removeItem('wz-wipe')}
+// Individual Fest is the same app with its own database
+if(L.getItem('wz-mode')==='ind'&&!L.getItem('wz-team')){var op=indexedDB.open.bind(indexedDB);indexedDB.open=function(n,v){return op(n==='WinzeraDB'?'WinzeraDB_ind':n,v)}}
 if(/[?&]team=/.test(location.search)||L.getItem('wz-team'))return;
 if(C&&C.token&&(!i||i===C.slug)){
 // The institution login is the only admin login: the app always starts as Admin
