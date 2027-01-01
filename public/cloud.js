@@ -7,7 +7,7 @@ function snap(){var o={};S.forEach(function(k){o[k]=DB[k]()});
  o.participants=o.participants.map(function(p){return Object.assign({},p,{photo:null})});
  o.league=localStorage.getItem('wz-league')||'[]';o.show=show();return o}
 function show(){return Object.assign({teams:1,results:1,marks:0,grades:1,schedule:0,table:1,matches:1},JSON.parse(localStorage.getItem('wz-show')||'{}'))}
-function sig(){var s=JSON.stringify(snap()),h=5381;for(var i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))|0;return 'v4:'+h+':'+s.length}
+function sig(){var s=JSON.stringify(snap()),h=5381;for(var i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))|0;return 'v5:'+h+':'+s.length}
 function pub(){var h=show(),I=DB.items(),P=DB.participants(),G=DB.groups(),o={};
  if(h.teams){var tp=calcTeamPoints();o.teams=Object.keys(tp).map(function(n){return [n,tp[n].total]})}
  if(h.results)o.items=I.filter(function(i){return i.declared}).map(function(i){var last,pos=0;
@@ -17,7 +17,7 @@ function pub(){var h=show(),I=DB.items(),P=DB.participants(),G=DB.groups(),o={};
    var r=[pos,w?(w.name||w.team):m.chestNo,w?w.team:''];if(h.grades)r.push(m.grade||'');if(h.marks)r.push(m.total);return r})}});
  o.style={title:h.title||'',tagline:h.tagline||'',color:h.color||'#f0a500',anim:h.anim!==0};
  if(h.schedule)o.schedule=I.map(function(i){return [i.name,i.section,i.stage||'',i.time||'']});
- if(h.table||h.matches)o.league=JSON.parse(localStorage.getItem('wz-league')||'[]').map(function(l){return {name:l.name,n:l.n,w:l.w,d:l.d,table:h.table,matches:h.matches,ms:(l.ms||[]).concat([].concat.apply([],l.ko||[])).map(function(m){return {a:m.a,b:m.b,s:m.s,t:m.t}})}});
+ if(h.table||h.matches){var mm=function(m){return {a:m.a,b:m.b,s:m.s,t:m.t,g:m.g,r:m.r}};o.league=JSON.parse(localStorage.getItem('wz-league')||'[]').map(function(l){return {name:l.name,type:l.type,G:l.G,n:l.n,w:l.w,d:l.d,table:h.table,matches:h.matches,ms:(l.ms||[]).map(mm),ko:(l.ko||[]).map(function(x){return x.map(mm)})}})}
  return o}
 function api(p,b){return fetch('/api/'+p,{method:b?'POST':'GET',headers:{authorization:'Bearer '+(C&&C.token)},body:b&&JSON.stringify(b)}).then(function(r){return r.json().then(function(j){j.status=r.status;return j})})}
 function keep(){localStorage.setItem(K,JSON.stringify(C))}
