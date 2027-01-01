@@ -1,6 +1,7 @@
 (function(){
 var L=localStorage,i=new URLSearchParams(location.search).get('i'),C=JSON.parse(L.getItem('wz-cloud')||'null');
 if(L.getItem('wz-wipe')){indexedDB.deleteDatabase('WinzeraDB');Object.keys(L).forEach(function(k){if(/^sav_|^wz-(league|show)$/.test(k))L.removeItem(k)});L.removeItem('wz-wipe')}
+if(/[?&]team=/.test(location.search)||L.getItem('wz-team'))return;
 if(C&&C.token&&(!i||i===C.slug)){
 // The institution login is the only admin login: the app always starts as Admin
 L.setItem('wz_session',JSON.stringify({role:'admin',since:Date.now()}));
