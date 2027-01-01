@@ -119,11 +119,15 @@ if(IND){
   document.querySelectorAll('#app button,#app .chip,#app .tab').forEach(function(b){if(/^Groups$/.test(b.textContent.trim())&&b.style.display!=='none'){b.style.display='none'}})}
  new MutationObserver(noTeam).observe(document.body,{childList:true,subtree:true});
  Object.assign(LABEL,{'Team Standings':'Standings','Team Points':'Points','Teams':'Participants','Team':'Name','Winning Team':'Winner'})}
+var rc=document.createElement('style');rc.textContent='#lg .w:has(#lg-row){display:flex;flex-direction:column;min-height:100%;box-sizing:border-box}#lg-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:auto;padding:18px 0 env(safe-area-inset-bottom,0px)}#lg #lg-row button.wz-c{width:100%;margin:0;padding:14px 8px!important;text-align:center!important}#lg #lg-row b{font-size:15px}#lg #lg-row small{display:none}';document.head.appendChild(rc);
+// Online & Sharing and Sign out are options, not competitions: half-size, side by side at the bottom
+function bottomRow(){var a=document.getElementById('lg-online'),b=document.getElementById('lg-out');if(!a||!b||a.parentNode.id==='lg-row')return;var d=document.createElement('div');d.id='lg-row';a.before(d);d.append(a,b)}
 function entry(){menu();var nav=document.querySelector('.bottom-nav');
  if(nav&&!document.getElementById('nav-online')){var n=document.createElement('button');n.className='nav-item';n.id='nav-online';n.innerHTML='<span class="nav-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span><span class="nav-label">Online</span>';n.onclick=function(){open_('Public',IND?'ind':'team')};nav.appendChild(n)}
  var f=document.querySelector('#lg [data-a="fest"]');
  if(f&&!document.getElementById('lg-online')){var b=document.createElement('button');b.id='lg-online';b.className='f wz-c';cardText(b,'Online & Sharing','Public link, public page settings, team and judge links');b.onclick=function(){open_()};f.parentNode.appendChild(b)}
- if(f&&C&&!document.getElementById('lg-out')){var q=document.createElement('button');q.id='lg-out';q.className='f wz-c';cardText(q,'Sign out','Leave this institution on this device');q.onclick=signOut;f.parentNode.appendChild(q)}}
+ if(f&&C&&!document.getElementById('lg-out')){var q=document.createElement('button');q.id='lg-out';q.className='f wz-c';cardText(q,'Sign out','Leave this institution on this device');q.onclick=signOut;f.parentNode.appendChild(q)}
+ bottomRow()}
 function brand(root){var n=C&&C.name;if(!n)return;document.title=n;var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),x;while((x=w.nextNode()))if(/^(\uD83C\uDFC6 )?Winzera$/.test(x.nodeValue.trim()))x.nodeValue=x.nodeValue.replace('Winzera',n)}
 brand(document.body);relabel(document.body);entry();new MutationObserver(function(M){M.forEach(function(m){m.addedNodes.forEach(function(a){if(a.nodeType===1){brand(a);if(a.closest('#modalOverlay,#app'))relabel(a)}})});entry()}).observe(document.body,{childList:true,subtree:true});
 async function start(){if(!C)return;if(C[P_+'fresh']){try{var v=await api('ver');if(v.status!==200)return say(v.error);delete C[P_+'fresh'];
