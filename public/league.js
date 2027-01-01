@@ -134,15 +134,21 @@ function players(t){
     return btn('rename',esc(n)+'<br><small>'+(c?'Average '+Math.round(f/c*10)/10+'%':'No results yet')+'</small>','c',i);
   }).join('');
 }
+var gear=false;
 function draw(){
   var h='';
   if(view==='start') h='<div class="hero"><h1>🏆 Winzera</h1><small>Choose how to continue</small></div>'+btn('fest','Fest Manager','p f')+btn('league','Individual League','f');
-  if(view==='home') h='<header><h1>Individual League</h1>'+btn('exit','Exit')+'</header>'+btn('new','+ New Tournament','p f')
-    +(D.map(function(t,i){var on=!t.hidden;return '<div style="margin-bottom:14px">'+btn('open',esc(t.name)+'<br><small>'+({league:'League',ko:'Knockout',groups:'Groups + Knockout'})[t.type]+' · '+t.n.length+' players</small>','c',i)
-      +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px">'
-      +'<button data-a="vis" data-v="'+i+'" role="switch" aria-checked="'+on+'" style="display:flex;align-items:center;gap:8px;background:none;border:0;color:inherit;font:inherit;padding:8px 2px"><span style="width:42px;height:24px;border-radius:20px;position:relative;background:'+(on?'#22c55e':'#475569')+'"><span style="position:absolute;top:3px;left:'+(on?'21px':'3px')+';width:18px;height:18px;border-radius:50%;background:#fff"></span></span>'+(on?'Shown on public page':'Hidden from public')+'</button>'
-      +'<button data-a="remove" data-v="'+i+'" style="background:none;border:1px solid #ef4444;color:#ef4444;border-radius:10px;font:inherit;padding:8px 14px">Delete</button></div></div>';}).join('')||'<p><small>No tournaments yet.</small></p>')
-    +'<nav>'+btn('backup','Backup')+btn('restore','Restore')+'</nav><input type="file" id="lfile" accept=".json" hidden>';
+  if(view==='home') h='<style>#lg header{display:flex;align-items:center;gap:8px}#lg header h1{flex:1;font-size:20px;margin:0}#lg header button{width:auto;margin:0;flex:none;min-width:44px;height:44px;padding:0 12px;display:flex;align-items:center;justify-content:center}'
+    +'.lgg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;padding-bottom:96px}.lgc{display:flex;flex-direction:column;background:#151d36;border:1px solid #2b355c;border-radius:16px;overflow:hidden;min-width:0}'
+    +'#lg .lgc button{background:none;border:0;border-radius:0;margin:0;color:inherit;font:inherit;width:auto}#lg .lgc .lgo{flex:1;text-align:left;padding:14px 12px;font-weight:700;overflow-wrap:anywhere}#lg .lgo small{display:block;margin-top:6px;font-weight:400}'
+    +'.lgb{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #2b355c}#lg .lgc .lgv{display:flex;align-items:center;gap:6px;padding:10px 8px;font-size:12px}.lgs{width:36px;height:20px;border-radius:20px;position:relative;background:#475569}.lgs:after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff}[aria-checked=true] .lgs{background:#22c55e}[aria-checked=true] .lgs:after{left:19px}#lg .lgc .lgd{color:#ef4444;padding:10px 12px}'
+    +'#lg button.lgf{position:fixed;right:18px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:60px;height:60px;border-radius:50%;padding:0;margin:0;font-size:32px;text-align:center;z-index:5;box-shadow:0 8px 22px rgba(0,0,0,.45)}</style>'
+    +'<header><h1>Individual League</h1>'+btn('gear','<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/><circle cx="12" cy="12" r="7"/></svg>')+btn('exit','Exit')+'</header>'
+    +(gear?'<nav>'+btn('backup','Backup')+btn('restore','Restore')+'</nav>':'')+'<input type="file" id="lfile" accept=".json" hidden>'
+    +'<div class="lgg">'+D.map(function(t,i){var on=!t.hidden;return '<div class="lgc">'+btn('open',esc(t.name)+'<small>'+({league:'League',ko:'Knockout',groups:'Groups + Knockout'})[t.type]+' · '+t.n.length+' players</small>','lgo',i)
+      +'<div class="lgb"><button class="lgv" data-a="vis" data-v="'+i+'" role="switch" aria-checked="'+on+'"><span class="lgs"></span>'+(on?'Public':'Hidden')+'</button>'
+      +'<button class="lgd" data-a="remove" data-v="'+i+'" aria-label="Delete"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button></div></div>'}).join('')+'</div>'
+    +(D.length?'':'<p><small>No tournaments yet. Tap + to create one.</small></p>')+btn('new','+','p lgf');
   if(view==='new') h='<header>'+btn('home','←')+'<h1>New Tournament</h1></header><input class="f" id="lname" placeholder="Tournament name">'
     +'<label>Format</label><select class="f" id="lt"><option value="league">League</option><option value="ko">Knockout</option><option value="groups">Groups + Knockout</option></select>'
     +'<label>Players or teams (one per line)</label><textarea class="f" id="ln" rows="7"></textarea>'
@@ -250,6 +256,7 @@ function act(a,v){
   else if(a==='exit'||a==='switch'){space('');view='start';if(!el.isConnected)document.body.appendChild(el);}
   else if(a==='new'||a==='home') view=a;
   else if(a==='create') return create();
+  else if(a==='gear'){gear=!gear;}
   else if(a==='vis'){D[+v].hidden=!D[+v].hidden; save();}
   else if(a==='remove'){if(!confirm('Delete "'+D[+v].name+'"? This cannot be undone.')) return; D.splice(+v,1); save();}
   else if(a==='open'){cur=+v;view='t';tab='m';}
