@@ -111,10 +111,16 @@ var g=document.querySelector('#lg [data-a="league"]'),f=document.querySelector('
 if(IND){
  var ic=document.createElement('style');ic.textContent='[onclick*="\'teams\'"]{display:none!important}';document.head.appendChild(ic);
  var sp=DB.saveParticipants;DB.saveParticipants=function(list){var used={};list.forEach(function(p){var n=p.name;if(used[n])n=p.name+' ('+p.chestNo+')';used[n]=1;p.team=n});sp.call(DB,list);DB.saveTeams(list.map(function(p){return {id:p.id,name:p.team}}))};
- new MutationObserver(function(){var t=document.getElementById('np-team');if(!t)return;if(!t.value)t.value='Individual';var w=t.closest('.form-group')||t.parentNode;if(w.style.display!=='none')w.style.display='none'}).observe(document.body,{childList:true,subtree:true});
+ // The app insists on a team: offer a hidden placeholder, and never show team fields
+ var teams0=DB.teams;DB.teams=function(){var t=teams0.apply(DB,arguments);return t&&t.length?t:[{id:0,name:'Individual'}]};
+ window._lastPartTeam='Individual';
+ function noTeam(){window._lastPartTeam='Individual';document.querySelectorAll('[onclick*="team:\'"]').forEach(function(x){var p=x.parentElement;if(/render\('participants'/.test(x.getAttribute('onclick'))&&x.textContent.trim()==='All'&&p.style.display!=='none'&&p.children.length<=DB.teams().length+1)p.style.display='none'});['np-team','baPTeam_hid'].forEach(function(id){var t=document.getElementById(id);if(!t)return;if(id==='baPTeam_hid'||!t.value)t.value='Individual';
+   var w=t.closest('.form-group')||t.parentNode;if(w.id!=='modalOverlay'&&w.style.display!=='none')w.style.display='none'});
+  document.querySelectorAll('#app button,#app .chip,#app .tab').forEach(function(b){if(/^Groups$/.test(b.textContent.trim())&&b.style.display!=='none'){b.style.display='none'}})}
+ new MutationObserver(noTeam).observe(document.body,{childList:true,subtree:true});
  Object.assign(LABEL,{'Team Standings':'Standings','Team Points':'Points','Teams':'Participants','Team':'Name','Winning Team':'Winner'})}
 function entry(){menu();var nav=document.querySelector('.bottom-nav');
- if(nav&&!document.getElementById('nav-online')){var n=document.createElement('button');n.className='nav-item';n.id='nav-online';n.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="nav-label">Online</span>';n.onclick=function(){open_('Public',IND?'ind':'team')};nav.appendChild(n)}
+ if(nav&&!document.getElementById('nav-online')){var n=document.createElement('button');n.className='nav-item';n.id='nav-online';n.innerHTML='<span class="nav-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></span><span class="nav-label">Online</span>';n.onclick=function(){open_('Public',IND?'ind':'team')};nav.appendChild(n)}
  var f=document.querySelector('#lg [data-a="fest"]');
  if(f&&!document.getElementById('lg-online')){var b=document.createElement('button');b.id='lg-online';b.className='f wz-c';cardText(b,'Online & Sharing','Public link, public page settings, team and judge links');b.onclick=function(){open_()};f.parentNode.appendChild(b)}
  if(f&&C&&!document.getElementById('lg-out')){var q=document.createElement('button');q.id='lg-out';q.className='f wz-c';cardText(q,'Sign out','Leave this institution on this device');q.onclick=signOut;f.parentNode.appendChild(q)}}
