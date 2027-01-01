@@ -15,7 +15,7 @@ export async function onRequest({request:r,env}){
   if(!live(t))return J({error:'Not found'},404);
   const get=async k=>JSON.parse((await q('SELECT pub FROM d WHERE slug=?',k).first())?.pub||'null');
   let h=(await q('SELECT v FROM m WHERE k=?','show:'+s).first())?.v;h=JSON.parse(h||(await q("SELECT json_extract(data,'$.show') v FROM d WHERE slug=?",s).first())?.v||'{}');
-  const on=(k,def=1)=>(h[k]??def)!=0,hide=h.hideL||[],team=await get(s),ind=await get(s+'~i');
+  const on=(k,def=1)=>(h[k]??def)!=0,hide=[],team=await get(s),ind=await get(s+'~i');
   const fest=(x,p,base)=>x&&{teams:on(p+'teams')?x.teams:[],items:on(p+'results')?(x.items||[]).map(i=>({...i,rows:i.rows.map(r=>[...r.slice(0,base),...(on(p+'grades')?[r[base]??'']:[]),...(on(p+'marks',0)?[r[base+1]??'']:[])])})):[],
    schedule:on(p+'schedule',0)?x.schedule:[],opt:{stars:on(p+'stars'),total:on(p+'progress')?(x.total||0):0},cols:[...(on(p+'grades')?['Grade']:[]),...(on(p+'marks',0)?['Marks']:[])]};
   const league=on('secLeague')?(team?.league||[]).filter(l=>!hide.includes(l.name)).map(l=>({...l,table:on('table'),matches:on('matches'),stats:on('stats'),champ:on('champ')})):[];
