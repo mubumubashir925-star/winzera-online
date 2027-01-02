@@ -21,20 +21,30 @@ function pub(){var I=DB.items(),P=DB.participants(),G=DB.groups(),o={total:DB.it
 function api(p,b){return fetch('/api/'+p,{method:b?'POST':'GET',headers:{authorization:'Bearer '+(C&&C.token),'x-space':IND?'ind':''},body:b&&JSON.stringify(b)}).then(function(r){return r.json().then(function(j){j.status=r.status;return j})})}
 function keep(){localStorage.setItem(K,JSON.stringify(C))}
 var status='Connecting...';function say(t){status=t;var x=document.getElementById('oc-st');if(x)x.textContent=t}
-async function pull(){var j=await api('pull');if(!j.data)return;
+function baseSet(o){try{localStorage.setItem('wz-base'+P_,JSON.stringify(o))}catch(e){}}
+// Three-way merge: what changed on this device since the last sync wins, everything else comes from the server
+function merge(b,l,r){var J=JSON.stringify;if(J(l)===J(b))return r;if(J(r)===J(b))return l;
+ if(Array.isArray(l)&&Array.isArray(r)){var key=function(x){return x&&typeof x==='object'?String(x.id!=null?x.id:x.name!=null?x.name:J(x)):J(x)},map=function(a){var m=new Map();(a||[]).forEach(function(x){m.set(key(x),x)});return m},B=map(b),L=map(l),R=map(r),out=[];
+  new Set([...R.keys(),...L.keys()]).forEach(function(k){var v=J(L.get(k))===J(B.get(k))?R.get(k):L.get(k);if(v!==undefined)out.push(v)});return out}
+ if(l&&r&&typeof l==='object'&&typeof r==='object'){var o={};new Set([...Object.keys(r),...Object.keys(l)]).forEach(function(k){var v=merge((b||{})[k],l[k],r[k]);if(v!==undefined)o[k]=v});return o}
+ return l}
+async function pull(dirty){var j=await api('pull');if(!j.data)return;
+ var server=j.data,d=server,raw=localStorage.getItem('wz-base'+P_),mixed=false;
+ if(dirty&&raw){var b=JSON.parse(raw),l=snap();d={};S.forEach(function(k){d[k]=merge(b[k],l[k],server[k])});
+  d.league=JSON.stringify(merge(JSON.parse(b.league||'[]'),JSON.parse(l.league),JSON.parse(server.league||'[]')));mixed=true}
  var photos={};DB.participants().forEach(function(p){photos[p.chestNo]=p.photo});
- j.data.participants.forEach(function(p){p.photo=photos[p.chestNo]||null});
- S.forEach(function(k){DB['save'+cap(k)](j.data[k])});if(!IND&&j.data.show)localStorage.setItem('wz-show',JSON.stringify(j.data.show));if(!IND)localStorage.setItem('wz-league',j.data.league);
- C[P_+'ver']=j.ver;C[P_+'sig']=sig();keep();stop=true;setTimeout(function(){location.reload()},1000)}
+ var people=d.participants.map(function(p){return Object.assign({},p,{photo:photos[p.chestNo]||null})});
+ S.forEach(function(k){DB['save'+cap(k)](k==='participants'?people:d[k])});
+ if(!IND&&d.league!==undefined)localStorage.setItem('wz-league',d.league);
+ C[P_+'ver']=j.ver;C[P_+'sig']=mixed?'':sig();baseSet(server);keep();stop=true;setTimeout(function(){location.reload()},1000)}
 async function sync(){if(!C||busy||stop||!navigator.onLine)return;busy=true;try{
  var v=await api('ver');if(v.status!==200){say(v.error);return}
  if(v.name!==C.name){C.name=v.name;keep();brand(document.body)}
  var dirty=sig()!==C[P_+'sig'];
  if(v.ver!==C[P_+'ver']){
   var m=document.getElementById('modalOverlay'),el=document.activeElement;if(!C[P_+'fresh']&&((m&&!m.classList.contains('hidden'))||(el&&/INPUT|TEXTAREA|SELECT/.test(el.tagName)&&el.type!=='checkbox')))return;
-  if(!dirty||confirm('Newer data is available online. OK = download it (changes on this device are lost). Cancel = upload this device\'s data.'))return await pull();
-  C[P_+'ver']=v.ver}
- if(dirty){var s=sig(),r=await api('push',{ver:C[P_+'ver'],data:snap(),pub:pub()});if(r.status!==200){say(r.error);return}C[P_+'ver']=r.ver;C[P_+'sig']=s;keep()}
+  return await pull(dirty)}
+ if(dirty){var s=sig(),sent=snap(),r=await api('push',{ver:C[P_+'ver'],data:sent,pub:pub()});if(r.status!==200){say(r.error);return}C[P_+'ver']=r.ver;C[P_+'sig']=s;keep();baseSet(sent)}
  say('All changes synced')}catch(e){say('Offline. Will sync when online')}finally{busy=false}}
 var box,ctx='',tab='Home',pend={t:[],j:[]},link='';
 var NAMES={teams:'Fest: Team standings',results:'Fest: Declared results',grades:'Fest: Grades',marks:'Fest: Marks',schedule:'Fest: Programme schedule',table:'League: Points table',matches:'League: Fixtures and scores'};
@@ -131,7 +141,7 @@ function entry(){menu();var nav=document.querySelector('.bottom-nav');
 function brand(root){var n=C&&C.name;if(!n)return;document.title=n;var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),x;while((x=w.nextNode()))if(/^(\uD83C\uDFC6 )?Winzera$/.test(x.nodeValue.trim()))x.nodeValue=x.nodeValue.replace('Winzera',n)}
 brand(document.body);relabel(document.body);entry();new MutationObserver(function(M){M.forEach(function(m){m.addedNodes.forEach(function(a){if(a.nodeType===1){brand(a);if(a.closest('#modalOverlay,#app'))relabel(a)}})});entry()}).observe(document.body,{childList:true,subtree:true});
 async function start(){if(!C)return;if(C[P_+'fresh']){try{var v=await api('ver');if(v.status!==200)return say(v.error);delete C[P_+'fresh'];
-  if(v.ver&&(!(DB.participants().length||DB.items().length)||confirm('Replace the data on this device with the online data?')))return await pull();
+  if(v.ver)return await pull(false);
   C[P_+'ver']=v.ver;keep()}catch(e){return say('Offline. Will sync when online')}}sync()}
 var own=window.doAdminLogin;window.doAdminLogin=function(){var u=v('li-admin-user').trim();if(!C||u.toLowerCase()!==C.slug)return own();
  fetch('/api/login',{method:'POST',body:JSON.stringify({slug:C.slug,password:v('li-admin-pass')})}).then(function(r){return r.json()}).then(function(j){if(!j.token)return own();setSession({role:'admin',since:Date.now()});_enterApp()}).catch(own)};

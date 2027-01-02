@@ -1,6 +1,6 @@
 (function(){
 var L=localStorage,i=new URLSearchParams(location.search).get('i'),C=JSON.parse(L.getItem('wz-cloud')||'null');
-if(L.getItem('wz-wipe')){indexedDB.deleteDatabase('WinzeraDB');indexedDB.deleteDatabase('WinzeraDB_ind');L.removeItem('wz-mode');Object.keys(L).forEach(function(k){if(/^sav_|^wz-(league|show)$/.test(k))L.removeItem(k)});L.removeItem('wz-wipe')}
+if(L.getItem('wz-wipe')){indexedDB.deleteDatabase('WinzeraDB');indexedDB.deleteDatabase('WinzeraDB_ind');L.removeItem('wz-mode');L.removeItem('wz-base');L.removeItem('wz-basei');Object.keys(L).forEach(function(k){if(/^sav_|^wz-(league|show)$/.test(k))L.removeItem(k)});L.removeItem('wz-wipe')}
 // Individual Fest is the same app with its own database
 if(L.getItem('wz-mode')==='ind'&&!L.getItem('wz-team')){var op=indexedDB.open.bind(indexedDB);indexedDB.open=function(n,v){return op(n==='WinzeraDB'?'WinzeraDB_ind':n,v)}}
 if(/[?&]team=/.test(location.search)||L.getItem('wz-team'))return;
@@ -22,6 +22,6 @@ d.querySelector('form').onsubmit=function(v){v.preventDefault();var slug=u.value
 fetch('/api/login',{method:'POST',body:JSON.stringify({slug:slug,password:d.querySelector('#gp').value})}).then(function(r){return r.json()}).then(function(j){
 if(!j.token){e.textContent=j.error;return}
 var last=L.getItem('wz-last')||(C&&C.slug);
-if(last&&last!==slug){if(!confirm('This device has data from "'+last+'". It will be removed. Unsynced changes will be lost. Continue?'))return;L.setItem('wz-wipe','1')}
+if(last&&last!==slug){L.setItem('wz-wipe','1')}
 L.setItem('wz-last',slug);L.setItem('wz_session',JSON.stringify({role:'admin',since:Date.now()}));L.setItem('wz-cloud',JSON.stringify({slug:slug,token:j.token,name:j.name,ver:0,fresh:1}));location.replace('/')}).catch(function(){e.textContent='No internet connection'})};
 })();
