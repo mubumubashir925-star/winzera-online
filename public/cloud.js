@@ -7,9 +7,9 @@ function snap(){var o={};S.forEach(function(k){o[k]=DB[k]()});
  o.participants=o.participants.map(function(p){return Object.assign({},p,{photo:null})});
  o.league=localStorage.getItem('wz-league')||'[]';o.show=show();return o}
 function show(){return Object.assign({teams:1,results:1,marks:0,grades:1,schedule:0,table:1,matches:1},JSON.parse(localStorage.getItem('wz-show')||'{}'))}
-function sig(){var s=JSON.stringify(snap()),h=5381;for(var i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))|0;return 'v9:'+h+':'+s.length}
+function sig(){var s=JSON.stringify(snap()),h=5381;for(var i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))|0;return 'v10:'+h+':'+s.length}
 function pub(){var I=DB.items(),P=DB.participants(),G=DB.groups(),o={total:DB.items().length};
- {var tp=calcTeamPoints();o.teams=Object.keys(tp).map(function(n){return [n,tp[n].total]})}
+ {var tp=calcTeamPoints();o.teams=Object.keys(tp).map(function(n){var q=IND&&P.find(function(p){return p.team===n});return q?[n,tp[n].total,q.section]:[n,tp[n].total]})}
  o.items=I.filter(function(i){return i.declared}).map(function(i){var last,pos=0;
   return {name:i.name,section:i.section,rows:DB.marks().filter(function(m){return m.itemId===i.id&&m.total>0}).sort(function(a,b){return b.total-a.total}).map(function(m){
    if(m.total!==last){pos++;last=m.total}
